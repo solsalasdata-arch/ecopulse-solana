@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+  background: #020617;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.leaflet-container {
+  background: #0b1120;
+  font-family: inherit;
+}
+
+.leaflet-control-attribution {
+  background: rgba(2, 6, 23, 0.7) !important;
+  color: #64748b !important;
+  font-size: 9px !important;
+}
+.leaflet-control-attribution a {
+  color: #94a3b8 !important;
+}
+.leaflet-bar a {
+  background: #0f172a !important;
+  color: #e2e8f0 !important;
+  border-color: #1e293b !important;
+}
+
+.eco-pin {
+  background: transparent;
+  border: none;
+}
+.eco-pin .pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  border: 2px solid rgba(2, 6, 23, 0.9);
+  box-shadow: 0 0 0 2px var(--c), 0 0 18px var(--c);
+  line-height: 0;
+}
+.eco-pin .pin svg {
+  position: relative;
+  filter: drop-shadow(0 0 3px rgba(2, 6, 23, 0.9));
+}
+.eco-pin .pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--c);
+  animation: pulse-ring 1.8s ease-out infinite;
+  z-index: -1;
+}
+.eco-pin.selected .pin {
+  box-shadow: 0 0 0 3px #f8fafc, 0 0 24px var(--c);
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.8); opacity: 0.8; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+.pt-safe {
+  padding-top: max(env(safe-area-inset-top), 0.75rem);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes wave {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+.wave-bar {
+  transform-origin: center;
+  animation: wave 0.9s ease-in-out infinite;
+}

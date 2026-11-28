@@ -1,0 +1,374 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertTriangle, Camera, Check, ExternalLink, Loader2, LocateFixed, Map as MapIcon, ShieldCheck } from "lucide-react";
+import { CATEGORIES, CATEGORY_KEYS, SEVERITIES, SEVERITY_KEYS } from "@/lib/categories";
+import { REWARD_SOL, shortAddress } from "@/lib/config";
+import { compressImage, sha256File } from "@/lib/client/hash";
+import { useReports } from "@/lib/client/reports";
+import { useToast } from "@/lib/client/toast";
+import { useWallet } from "@/lib/client/wallet";
+import type { Category, EcoReport, Severity } from "@/lib/types";
+import { SectionHeader, Spinner, TrustScore } from "./ui";
+
+const LocationPicker = dynamic(() => import("./LocationPicker"), {
+  ssr: false,
+  loading: () => <div className="h-56 w-full animate-pulse rounded-xl bg-slate-900" />,
+});
+
+type Geo = { lat: number; lng: number; accuracy: number | null; source: "gps" | "manual" };
+type Step = "idle" | "saving" | "anchoring" | "done";
+
+export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
+  const { address, mode, connectDemo } = useWallet();
+  const { submit, anchor, treasury } = useReports();
+  const toast = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const [photo, setPhoto] = useState<{ preview: string; dataUrl: string; sha256: string; name: string } | null>(null);
+  const [hashing, setHashing] = useState(false);
+  const [geo, setGeo] = useState<Geo | null>(null);
+  const [geoStatus, setGeoStatus] = useState<"locating" | "ok" | "denied" | "unsupported">("locating");
+  const [showPicker, setShowPicker] = useState(false);
+  const [category, setCategory] = useState<Category | null>(null);
+  const [severity, setSeverity] = useState<Severity>("medium");
+  const [description, setDescription] = useState("");
+  const [step, setStep] = useState<Step>("idle");
+  const [result, setResult] = useState<{ report: EcoReport; anchorError?: string } | null>(null);
+
+  const locate = useCallback(() => {
+    if (!("geolocation" in navigator)) {
+      setGeoStatus("unsupported");
+      setShowPicker(true);
+      return;
+    }
+    setGeoStatus("locating");
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setGeo({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, source: "gps" });
+        setGeoStatus("ok");
+      },
+      () => {
+        setGeoStatus("denied");
+        setShowPicker(true);
+      },
+      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 },
+    );
+  }, []);
+
+  useEffect(() => {
+    locate();
+  }, [locate]);
+
+  useEffect(() => () => {
+    if (photo) URL.revokeObjectURL(photo.preview);
+  }, [photo]);
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast("El archivo debe ser una imagen", "error");
+      return;
+    }
+    setHashing(true);
+    try {
+      const [sha256, dataUrl] = await Promise.all([sha256File(file), compressImage(file)]);
+      setPhoto({ preview: URL.createObjectURL(file), dataUrl, sha256, name: file.name });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "No se pudo procesar la foto", "error");
+    } finally {
+      setHashing(false);
+    }
+  };
+
+  const reset = () => {
+    setPhoto(null);
+    setCategory(null);
+    setSeverity("medium");
+    setDescription("");
+    setStep("idle");
+    setResult(null);
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
+  const ready = !!photo && !!geo && !!category && step === "idle";
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!photo || !geo || !category) return;
+    const wallet = address ?? connectDemo();
+
+    setStep("saving");
+    let report: EcoReport;
+    try {
+      report = await submit({
+        category,
+        severity,
+        description,
+        lat: geo.lat,
+        lng: geo.lng,
+        gpsAccuracy: geo.source === "gps" ? geo.accuracy : null,
+        sha256: photo.sha256,
+        walletAddress: wallet,
+        imageDataUrl: photo.dataUrl,
+      });
+    } catch (err) {
+      setStep("idle");
+      toast(err instanceof Error ? err.message : "No se pudo guardar", "error");
+      return;
+    }
+
+    setStep("anchoring");
+    try {
+      const anchored = await anchor(report.id);
+      setResult({ report: anchored });
+      toast(`Anclado en Devnet · +${REWARD_SOL} SOL`, "success", anchored.explorerUrl ?? undefined);
+    } catch (err) {
+      setResult({ report, anchorError: err instanceof Error ? err.message : "Error al anclar" });
+    }
+    setStep("done");
+  };
+
+  if (step === "done" && result) {
+    const r = result.report;
+    return (
+      <div className="h-full overflow-y-auto">
+        <SectionHeader title="Reporte enviado" subtitle="Evidencia registrada en la red EcoPulse" />
+        <div className="space-y-3 p-4">
+          <StepRow done label="Hash SHA-256 calculado en el dispositivo" detail={r.sha256} mono />
+          <StepRow done label="Reporte guardado" detail={`${r.id} · ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}`} mono />
+          <StepRow
+            done={!!r.signature}
+            error={result.anchorError}
+            label={r.signature ? `Anclado en Solana Devnet · +${(r.rewardLamports / 1e9).toFixed(3)} SOL` : "Anclaje on-chain pendiente"}
+            detail={r.signature ?? result.anchorError}
+            mono={!!r.signature}
+          />
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
+            <TrustScore score={r.trustScore} />
+            {r.verificationSummary && (
+              <p className="mt-2 flex gap-2 text-xs text-slate-300">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden />
+                <span>
+                  {r.verificationSummary}
+                  {r.verificationSource && (
+                    <a href={r.verificationSource} target="_blank" rel="noreferrer" className="ml-1 text-emerald-300 underline">
+                      fuente
+                    </a>
+                  )}
+                </span>
+              </p>
+            )}
+          </div>
+          {r.explorerUrl && (
+            <a href={r.explorerUrl} target="_blank" rel="noreferrer" className="block rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-3 text-center text-sm font-semibold text-violet-200">
+              Ver transacción en Solana Explorer <ExternalLink className="inline h-3.5 w-3.5" aria-hidden />
+            </a>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => onDone(r.id)} className="rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950">
+              Ver en el mapa
+            </button>
+            <button type="button" onClick={reset} className="rounded-xl border border-slate-700 px-4 py-3 text-sm font-semibold">
+              Nuevo reporte
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="h-full overflow-y-auto">
+      <SectionHeader
+        title="Reportar evento"
+        subtitle="Foto + GPS + hash, anclado en Solana"
+        right={
+          <span className="rounded-full border border-slate-700 px-2 py-1 font-mono text-[11px] text-slate-400">
+            {address ? `${mode === "demo" ? "demo " : ""}${shortAddress(address)}` : "sin wallet"}
+          </span>
+        }
+      />
+      <div className="space-y-5 p-4 pb-8">
+        {/* 1. Photo */}
+        <section>
+          <Label n={1} text="Evidencia fotográfica" />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            id="photo-input"
+            onChange={(e) => onFile(e.target.files?.[0])}
+          />
+          <label
+            htmlFor="photo-input"
+            className="relative flex aspect-video w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-slate-700 bg-slate-900/60 text-slate-400 transition hover:border-emerald-400/60"
+          >
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photo.preview} alt="Vista previa" className="absolute inset-0 h-full w-full object-cover" />
+            ) : hashing ? (
+              <Spinner className="h-6 w-6" />
+            ) : (
+              <>
+                <Camera className="h-10 w-10 text-emerald-400/80" aria-hidden />
+                <span className="mt-1 text-sm font-semibold text-slate-200">Tomar foto</span>
+                <span className="text-xs">Cámara trasera o galería</span>
+              </>
+            )}
+          </label>
+          {photo && (
+            <p className="mt-2 break-all rounded-lg bg-slate-900 px-3 py-2 font-mono text-[11px] text-emerald-300">
+              <span className="text-slate-500">SHA-256 </span>
+              {photo.sha256}
+            </p>
+          )}
+        </section>
+
+        {/* 2. Location */}
+        <section>
+          <Label n={2} text="Ubicación" />
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/60 px-3 py-2.5 text-sm">
+            <div className="min-w-0">
+              {geo ? (
+                <>
+                  <p className="font-mono text-slate-100">
+                    {geo.lat.toFixed(5)}, {geo.lng.toFixed(5)}
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    {geo.source === "gps" ? `GPS ±${Math.round(geo.accuracy ?? 0)} m` : "Selección manual en mapa"}
+                  </p>
+                </>
+              ) : geoStatus === "locating" ? (
+                <p className="flex items-center gap-2 text-slate-400">
+                  <Spinner /> Obteniendo GPS…
+                </p>
+              ) : (
+                <p className="text-amber-300">GPS no disponible · tocá el mapa</p>
+              )}
+            </div>
+            <div className="flex shrink-0 gap-1.5">
+              <button type="button" onClick={locate} className="flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs">
+                <LocateFixed className="h-3.5 w-3.5" aria-hidden /> GPS
+              </button>
+              <button type="button" onClick={() => setShowPicker((v) => !v)} className="flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs">
+                <MapIcon className="h-3.5 w-3.5" aria-hidden /> {showPicker ? "Ocultar" : "Mapa"}
+              </button>
+            </div>
+          </div>
+          {showPicker && (
+            <div className="mt-2">
+              <LocationPicker value={geo} onPick={(lat, lng) => setGeo({ lat, lng, accuracy: null, source: "manual" })} />
+              <p className="mt-1 text-[11px] text-slate-500">Tocá el mapa para fijar el punto del evento.</p>
+            </div>
+          )}
+        </section>
+
+        {/* 3. Category */}
+        <section>
+          <Label n={3} text="Categoría" />
+          <div className="grid grid-cols-2 gap-2">
+            {CATEGORY_KEYS.map((c) => {
+              const m = CATEGORIES[c];
+              const on = category === c;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCategory(c)}
+                  aria-pressed={on}
+                  className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-left text-sm font-semibold transition ${
+                    on ? `${m.bg} ${m.text} border-current` : "border-slate-800 bg-slate-900/60 text-slate-300"
+                  }`}
+                >
+                  <m.icon className="h-5 w-5 shrink-0" aria-hidden />
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 4. Severity */}
+        <section>
+          <Label n={4} text="Severidad" />
+          <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-slate-800 bg-slate-900/60 p-1">
+            {SEVERITY_KEYS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setSeverity(s)}
+                aria-pressed={severity === s}
+                className={`rounded-lg py-2 text-xs font-bold transition ${severity === s ? `ring-1 ${SEVERITIES[s].badge}` : "text-slate-400"}`}
+              >
+                {SEVERITIES[s].label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* 5. Description */}
+        <section>
+          <Label n={5} text="Descripción breve" />
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value.slice(0, 280))}
+            rows={3}
+            placeholder="Ej: columna de humo en la ladera, viento fuerte hacia el pueblo…"
+            className="w-full resize-none rounded-xl border border-slate-800 bg-slate-900/60 px-3 py-2.5 text-sm placeholder:text-slate-600 focus:border-emerald-400/60 focus:outline-none"
+          />
+          <p className="text-right text-[11px] text-slate-500">{description.length}/280</p>
+        </section>
+
+        <button
+          type="submit"
+          disabled={!ready}
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-emerald-500 px-4 py-4 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/30 transition active:scale-[0.98] disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:shadow-none"
+        >
+          {step === "saving" && (
+            <>
+              <Spinner /> Verificando y guardando…
+            </>
+          )}
+          {step === "anchoring" && (
+            <>
+              <Spinner /> Anclando en Solana Devnet…
+            </>
+          )}
+          {step === "idle" && (address ? "Enviar y anclar en Solana" : "Activar Demo Wallet y enviar")}
+        </button>
+        <p className="text-center text-[11px] text-slate-500">
+          {treasury?.configured === false
+            ? "La treasury no está configurada: el reporte se guarda pero no se ancla on-chain."
+            : `Recompensa: ${REWARD_SOL} SOL de Devnet + memo on-chain con el hash de tu evidencia.`}
+        </p>
+      </div>
+    </form>
+  );
+}
+
+function Label({ n, text }: { n: number; text: string }) {
+  return (
+    <h2 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+      <span className="grid h-5 w-5 place-items-center rounded-full bg-slate-800 text-[10px] text-emerald-300">{n}</span>
+      {text}
+    </h2>
+  );
+}
+
+function StepRow({ done, error, label, detail, mono }: { done: boolean; error?: string; label: string; detail?: string | null; mono?: boolean }) {
+  return (
+    <div className="flex gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${done ? "bg-emerald-400 text-slate-950" : error ? "bg-rose-500 text-white" : "bg-slate-700"}`}>
+        {done ? <Check className="h-3.5 w-3.5" aria-hidden /> : error ? <AlertTriangle className="h-3.5 w-3.5" aria-hidden /> : <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm font-semibold">{label}</p>
+        {detail && <p className={`break-all text-[11px] ${mono ? "font-mono" : ""} ${error && !done ? "text-rose-300" : "text-slate-400"}`}>{detail}</p>}
+      </div>
+    </div>
+  );
+}

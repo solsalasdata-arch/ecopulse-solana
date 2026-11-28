@@ -1,0 +1,186 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { BadgeCheck, Check, ExternalLink, MapPin, ShieldCheck, Square, Volume2 } from "lucide-react";
+import { reportSpeechText } from "@/lib/briefing";
+import { explorerAddressUrl, shortAddress } from "@/lib/config";
+import { timeAgo } from "@/lib/format";
+import { useReports } from "@/lib/client/reports";
+import { speak, stopSpeech } from "@/lib/client/speech";
+import { useToast } from "@/lib/client/toast";
+import { useWallet } from "@/lib/client/wallet";
+import type { EcoReport } from "@/lib/types";
+import { CategoryBadge, SeverityBadge, Spinner, TrustScore, Waveform } from "./ui";
+
+export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose: () => void }) {
+  const { address, connectDemo } = useWallet();
+  const { confirm, anchor, anchorStates, treasury } = useReports();
+  const toast = useToast();
+  const [confirming, setConfirming] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const anchorState = anchorStates[r.id]?.status;
+
+  useEffect(() => () => stopSpeech(), []);
+  useEffect(() => {
+    stopSpeech();
+    setPlaying(false);
+  }, [r.id]);
+
+  const alreadyConfirmed = !!address && r.confirmedBy.includes(address);
+  const isOwn = !!address && r.walletAddress === address;
+
+  const onConfirm = async () => {
+    const wallet = address ?? connectDemo();
+    setConfirming(true);
+    try {
+      const updated = await confirm(r.id, wallet);
+      toast(`Evento confirmado · Trust Score ${updated.trustScore}`, "success");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "No se pudo confirmar", "error");
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  const onAudio = async () => {
+    if (playing) {
+      stopSpeech();
+      setPlaying(false);
+      return;
+    }
+    setPlaying(true);
+    const { engine } = await speak({ text: reportSpeechText(r) }, () => setPlaying(false));
+    if (engine === "none") toast("Tu navegador no soporta audio sintetizado", "error");
+  };
+
+  const onAnchor = async () => {
+    try {
+      const updated = await anchor(r.id);
+      toast("Evidencia anclada en Solana Devnet", "success", updated.explorerUrl ?? undefined);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Error al anclar", "error");
+    }
+  };
+
+  return (
+    <div className="absolute inset-x-0 bottom-0 z-[900] max-h-[78%] animate-sheet-up overflow-y-auto rounded-t-3xl border-t border-slate-700/80 bg-slate-950/97 shadow-[0_-20px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl">
+      <div className="sticky top-0 z-10 flex justify-center bg-gradient-to-b from-slate-950 to-transparent pb-2 pt-2">
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="h-1.5 w-12 rounded-full bg-slate-600" />
+      </div>
+      <div className="px-4 pb-5">
+        {r.imageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={r.imageUrl} alt={r.title} className="mb-3 aspect-video w-full rounded-2xl border border-slate-800 object-cover" />
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <CategoryBadge category={r.category} />
+          <SeverityBadge severity={r.severity} />
+          {r.source === "citizen" && (
+            <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/40">Ciudadano</span>
+          )}
+        </div>
+        <h2 className="mt-2 text-lg font-bold leading-snug">{r.title}</h2>
+        <p className="flex items-center gap-1 text-xs text-slate-400">
+          <MapPin className="h-3 w-3 shrink-0" aria-hidden /> {r.locationName} · {timeAgo(r.createdAt)}
+        </p>
+        <p className="mt-2 text-sm text-slate-300">{r.description}</p>
+
+        {r.metrics.length > 0 && (
+          <dl className="mt-3 grid grid-cols-2 gap-2">
+            {r.metrics.map((m) => (
+              <div key={m.label} className="rounded-xl border border-slate-800 bg-slate-900/60 px-3 py-2">
+                <dt className="text-[10px] uppercase tracking-wider text-slate-500">{m.label}</dt>
+                <dd className="font-mono text-sm font-semibold text-slate-100">{m.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+
+        <div className="mt-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
+          <TrustScore score={r.trustScore} />
+          <p className="mt-1 text-xs text-slate-400">
+            {r.confirmations} confirmaciones · SHA-256 <span className="font-mono text-slate-300">{r.sha256.slice(0, 10)}…</span>
+          </p>
+          {r.verificationSummary && (
+            <div className="mt-2 flex gap-2 rounded-xl bg-slate-950/60 p-2 text-xs text-slate-300">
+              <ShieldCheck className={`mt-0.5 h-4 w-4 shrink-0 ${r.status === "pending" ? "text-amber-300" : "text-emerald-400"}`} aria-hidden />
+              <span>
+                {r.verificationSummary}
+                {r.verificationSource && (
+                  <a href={r.verificationSource} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-0.5 text-emerald-300 underline">
+                    fuente <ExternalLink className="h-3 w-3" aria-hidden />
+                  </a>
+                )}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-3 grid grid-cols-[1fr_auto] gap-2">
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={confirming || alreadyConfirmed || isOwn}
+            className="flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950 transition active:scale-[0.98] disabled:bg-slate-800 disabled:text-slate-400"
+          >
+            {confirming ? <Spinner /> : alreadyConfirmed ? <BadgeCheck className="h-4 w-4" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
+            {alreadyConfirmed ? "Ya confirmaste" : isOwn ? "Tu reporte" : "Confirmar evento"}
+          </button>
+          <button
+            type="button"
+            onClick={onAudio}
+            aria-label={playing ? "Detener audio" : "Escuchar alerta"}
+            className={`grid w-14 place-items-center rounded-xl border text-lg transition ${playing ? "border-amber-400 bg-amber-400/15 text-amber-300" : "border-slate-700 bg-slate-900 text-slate-200"}`}
+          >
+            {playing ? <span className="flex items-center gap-1"><Waveform active bars={3} className="h-3.5" /><Square className="h-3 w-3" fill="currentColor" aria-hidden /></span> : <Volume2 className="h-5 w-5" aria-hidden />}
+          </button>
+        </div>
+
+        <div className="mt-2">
+          {r.explorerUrl ? (
+            <a
+              href={r.explorerUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center justify-center gap-2 rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-3 text-sm font-semibold text-violet-200"
+            >
+              <SolanaGlyph /> Ver prueba en Solana Explorer <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={onAnchor}
+              disabled={anchorState === "pending" || treasury?.configured === false}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-3 text-sm font-semibold text-violet-200 disabled:opacity-50"
+            >
+              {anchorState === "pending" ? <Spinner /> : <SolanaGlyph />}
+              {treasury?.configured === false ? "Anclaje on-chain no configurado" : anchorState === "pending" ? "Anclando en Devnet…" : "Anclar evidencia en Solana"}
+            </button>
+          )}
+          {r.walletAddress && (
+            <p className="mt-2 text-center text-[11px] text-slate-500">
+              Reportero{" "}
+              <a className="font-mono text-slate-400 underline" href={explorerAddressUrl(r.walletAddress)} target="_blank" rel="noreferrer">
+                {shortAddress(r.walletAddress)}
+              </a>
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function SolanaGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden>
+      <defs>
+        <linearGradient id="sol" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#9945FF" />
+          <stop offset="1" stopColor="#14F195" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#sol)" d="M5 17h13l-2 2H3l2-2Zm0-6h13l-2 2H3l2-2Zm2-6h13l-2 2H5l2-2Z" />
+    </svg>
+  );
+}

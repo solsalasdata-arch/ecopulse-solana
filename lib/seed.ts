@@ -1,0 +1,205 @@
+import type { EcoReport } from "./types";
+
+const SHA = {
+  fire: "772e3c5068f9a732f1c80c695193a1dd88a148238d23339f41517217fe114041",
+  frost: "a60cba070ab880994b48ae951f400b6a527de6ae41de64d3592597cfb17816d6",
+  drought: "8a967027d5d016638ff1db9ce72b22b4eb20fd444ab093635bcd83cc527b1d09",
+  flood: "ce6bdfa80a53565f9b93006d3464bb16a56853c9e4b3ff83e336900ab2b3a224",
+} as const;
+
+function hoursAgo(h: number) {
+  return new Date(Date.now() - h * 3_600_000).toISOString();
+}
+
+type SeedDef = Omit<EcoReport, "imageUrl" | "sha256" | "walletAddress" | "confirmedBy" | "source" | "createdAt" | "signature" | "explorerUrl" | "rewardLamports" | "verificationSummary" | "verificationSource" | "status"> & { hours: number };
+
+const defs: SeedDef[] = [
+  {
+    id: "00000000-0000-4000-8000-000000000001",
+    category: "fire",
+    severity: "critical",
+    title: "Incendio forestal activo en Yungas",
+    description: "Frente de fuego de ~3 km en ladera oriental del PN Calilegua. Humo denso visible desde Libertador Gral. San Martín; avance hacia selva montana.",
+    lat: -23.7364,
+    lng: -64.8545,
+    locationName: "PN Calilegua, Jujuy (AR)",
+    trustScore: 94,
+    confirmations: 12,
+    gpsAccuracy: 12,
+    metrics: [
+      { label: "FRP satelital", value: "148 MW" },
+      { label: "Temperatura", value: "37 °C" },
+      { label: "Humedad rel.", value: "11 %" },
+      { label: "Viento", value: "NO 38 km/h" },
+    ],
+    hours: 1.5,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000002",
+    category: "flood",
+    severity: "critical",
+    title: "Alud de barro sobre RN 9",
+    description: "Volcán de lodo y piedras cortó la RN 9 a la altura de Volcán tras tormenta intensa. Vehículos varados, riesgo de nuevos desprendimientos.",
+    lat: -23.9167,
+    lng: -65.4667,
+    locationName: "Volcán, Quebrada de Humahuaca (AR)",
+    trustScore: 89,
+    confirmations: 9,
+    gpsAccuracy: 18,
+    metrics: [
+      { label: "Lluvia 3 h", value: "64 mm" },
+      { label: "Caudal arroyo", value: "+420 %" },
+      { label: "Tramo cortado", value: "1,2 km" },
+      { label: "Pendiente", value: "32°" },
+    ],
+    hours: 3,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000003",
+    category: "frost",
+    severity: "high",
+    title: "Helada extrema en la Puna",
+    description: "Mínima de -14 °C al amanecer. Daño en cultivos de papa andina y quinoa; crías de llama expuestas en corrales sin reparo.",
+    lat: -22.7206,
+    lng: -65.6967,
+    locationName: "Abra Pampa, Puna jujeña (AR)",
+    trustScore: 82,
+    confirmations: 6,
+    gpsAccuracy: 22,
+    metrics: [
+      { label: "Mínima", value: "-14,2 °C" },
+      { label: "Horas bajo 0 °C", value: "11 h" },
+      { label: "Altitud", value: "3.484 msnm" },
+      { label: "Cultivo afectado", value: "~60 ha" },
+    ],
+    hours: 6,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000004",
+    category: "drought",
+    severity: "high",
+    title: "Retracción crítica de Laguna de Pozuelos",
+    description: "Espejo de agua muy por debajo del promedio estacional en el Monumento Natural (sitio Ramsar). Colonias de flamencos se desplazan al sector norte.",
+    lat: -22.3333,
+    lng: -65.9833,
+    locationName: "Laguna de Pozuelos, Jujuy (AR)",
+    trustScore: 87,
+    confirmations: 7,
+    gpsAccuracy: 30,
+    metrics: [
+      { label: "Espejo de agua", value: "-38 % vs media" },
+      { label: "NDWI", value: "0,07" },
+      { label: "Flamencos", value: "~4.200" },
+      { label: "Días sin lluvia", value: "96" },
+    ],
+    hours: 20,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000005",
+    category: "flood",
+    severity: "high",
+    title: "Desborde del río Pilcomayo",
+    description: "Crecida anegó accesos a comunidades wichí en Santa Victoria Este. Familias evacuadas y pozos de agua contaminados.",
+    lat: -22.2717,
+    lng: -62.7125,
+    locationName: "Santa Victoria Este, Salta (AR)",
+    trustScore: 78,
+    confirmations: 5,
+    gpsAccuracy: 45,
+    metrics: [
+      { label: "Altura río", value: "5,8 m" },
+      { label: "Alerta", value: "Evacuación" },
+      { label: "Familias", value: "~180" },
+      { label: "Tendencia", value: "En ascenso" },
+    ],
+    hours: 9,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000006",
+    category: "fire",
+    severity: "medium",
+    title: "Ola de calor y quema de pastizales",
+    description: "Temperaturas récord para la época y focos de quema de pastizales en el periurbano. Calidad del aire degradada en barrios del sur.",
+    lat: -24.1858,
+    lng: -65.2995,
+    locationName: "San Salvador de Jujuy (AR)",
+    trustScore: 66,
+    confirmations: 3,
+    gpsAccuracy: 15,
+    metrics: [
+      { label: "Máxima", value: "39,4 °C" },
+      { label: "PM2.5", value: "78 µg/m³" },
+      { label: "Focos activos", value: "4" },
+      { label: "Índice UV", value: "13" },
+    ],
+    hours: 4,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000007",
+    category: "fire",
+    severity: "high",
+    title: "Focos de incendio en el Pantanal",
+    description: "Múltiples focos detectados en humedal de turba cerca de Corumbá. Fauna desplazada hacia el río Paraguay.",
+    lat: -19.0089,
+    lng: -57.6531,
+    locationName: "Corumbá, Mato Grosso do Sul (BR)",
+    trustScore: 84,
+    confirmations: 8,
+    gpsAccuracy: 60,
+    metrics: [
+      { label: "Focos 24 h", value: "37" },
+      { label: "Área quemada", value: "~2.900 ha" },
+      { label: "Humedad rel.", value: "18 %" },
+      { label: "Viento", value: "N 24 km/h" },
+    ],
+    hours: 12,
+  },
+  {
+    id: "00000000-0000-4000-8000-000000000008",
+    category: "frost",
+    severity: "medium",
+    title: "Heladas recurrentes en el Altiplano",
+    description: "Tercera noche consecutiva bajo -10 °C en comunidades alpaqueras. Casos de neumonía en crías y pasturas congeladas.",
+    lat: -15.8402,
+    lng: -70.0219,
+    locationName: "Puno, Altiplano (PE)",
+    trustScore: 72,
+    confirmations: 4,
+    gpsAccuracy: 35,
+    metrics: [
+      { label: "Mínima", value: "-11,6 °C" },
+      { label: "Noches seguidas", value: "3" },
+      { label: "Altitud", value: "3.827 msnm" },
+      { label: "Crías en riesgo", value: "~1.500" },
+    ],
+    hours: 30,
+  },
+];
+
+const OFFICIAL: Record<EcoReport["category"], { summary: string; url: string }> = {
+  fire: { summary: "Coincide con focos de calor activos detectados por NASA FIRMS (VIIRS/MODIS).", url: "https://firms.modaps.eosdis.nasa.gov/map/" },
+  frost: { summary: "Coincide con alerta de temperaturas extremas del SMN para la región.", url: "https://www.smn.gob.ar/alertas" },
+  drought: { summary: "Consistente con el monitor de sequías y caudales del INA / SISSA.", url: "https://sissa.crc-sas.org/monitoreo/estado-actual-de-la-sequia/" },
+  flood: { summary: "Coincide con alerta por tormentas y crecidas emitida por el SMN.", url: "https://www.smn.gob.ar/alertas" },
+};
+
+export const SEED_ID_PREFIX = "00000000-0000-4000-8000-";
+export const isSeedId = (id: string) => id.startsWith(SEED_ID_PREFIX);
+
+export function buildSeedReports(): EcoReport[] {
+  return defs.map(({ hours, ...d }) => ({
+    ...d,
+    imageUrl: `/seed/${d.category}.svg`,
+    sha256: SHA[d.category],
+    walletAddress: null,
+    verificationSummary: OFFICIAL[d.category].summary,
+    verificationSource: OFFICIAL[d.category].url,
+    status: "verified" as const,
+    confirmedBy: [],
+    source: "seed",
+    createdAt: hoursAgo(hours),
+    signature: null,
+    explorerUrl: null,
+    rewardLamports: 0,
+  }));
+}

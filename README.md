@@ -1,0 +1,64 @@
+# EcoPulse · DePIN ambiental ciudadano sobre Solana Devnet
+
+PWA mobile-first para reportar y verificar eventos ambientales (incendios, heladas, sequías, inundaciones) en el Noroeste Argentino, los Andes y LatAm. Cada reporte lleva foto, GPS y hash SHA-256 calculado en el dispositivo; se verifica contra fuentes públicas con **Firecrawl**, se ancla en **Solana Devnet** con un SPL Memo y recompensa al reportero con **0.005 SOL**. El briefing de zona se escucha con voz IA de **ElevenLabs**.
+
+> Proyecto para el **Dev3pack Global Hackathon**.
+
+## Funcionalidades
+
+| Pestaña | Qué hace |
+| --- | --- |
+| **Mapa** | Leaflet full-screen con tiles Esri (Dark Gray + etiquetas) y toggle a vista **Satélite** (World Imagery). Pines por categoría con íconos `lucide-react`; bottom-sheet con foto, Trust Score, verificación, "Confirmar evento", audio y link a Solana Explorer. Nuevos reportes aparecen en vivo vía **Supabase Realtime**. |
+| **Reportar** | Cámara (`capture="environment"`), GPS automático con selector manual en mapa, categoría, severidad y descripción. SHA-256 de la imagen en el cliente. |
+| **Alertas** | Feed ordenado por severidad + "Escuchar Briefing de Zona" (≤45 palabras, top 3 alertas) con onda animada. |
+| **Impacto** | Saldo Devnet, historial, recompensas cobradas y exportación del dataset (GeoJSON / CSV). |
+
+- **Judge Mode**: Demo Wallet Devnet en 1 clic (`Keypair.generate()` en `localStorage`) o Phantom / Solflare.
+- Badge **Solana Devnet Live** en el header, que abre la Treasury en Explorer.
+- Modo demo sin credenciales: cada integración tiene fallback (memoria, heurística, voz del navegador).
+
+## Arquitectura
+
+```
+Next.js 14 (App Router) · TypeScript · Tailwind · Leaflet/react-leaflet · lucide-react
+@solana/web3.js (Devnet, SPL Memo, sin Anchor/Rust) · @supabase/supabase-js
+```
+
+| Endpoint | Descripción |
+| --- | --- |
+| `GET/POST /api/reports` | Lista / crea reportes. Sube la foto al bucket `report-photos`, verifica y guarda en `public.reports` (fallback en memoria). |
+| `POST /api/reports/[id]/confirm` | Confirmación ciudadana (sube el Trust Score). |
+| `POST /api/verify` | `{ category, location_name, description, lat, lng }` → Firecrawl Search (timeout 6 s) → `trust_score`, `verification_summary`, `verification_source`. Fallback heurístico: validación geográfica, integridad SHA-256, precisión GPS y coherencia de la descripción. |
+| `POST /api/voice` | Briefing en español (≤45 palabras) con las 3 alertas más severas → ElevenLabs TTS `eleven_multilingual_v2` (`audio/mpeg`). Sin key responde JSON y el cliente usa `speechSynthesis`. |
+| `POST /api/solana/anchor` | Desde la Treasury: instrucción SPL Memo `{"app":"EcoPulse","id","cat","sha256","score"}` + transferencia de 0.005 SOL. Devuelve `signature` y `explorerUrl`. |
+
+### Supabase
+
+Tabla `public.reports`: `id, category, severity, description, lat, lng, location_name, image_url, image_sha256, wallet_address, trust_score, verification_summary, verification_source, status, confirmations, reward_sol, tx_signature, explorer_url, created_at` y bucket público `report-photos`. Ver [`supabase/schema.sql`](supabase/schema.sql) (incluye la publicación para Realtime).
+
+## Correr localmente
+
+```bash
+npm install
+cp .env.example .env.local   # completar lo que tengas; todo es opcional
+npm run treasury:generate    # crea una Treasury Devnet y la escribe en .env.local
+npm run dev                  # http://localhost:3000
+```
+
+Si el faucet RPC de Devnet está cerrado, fondeá la Treasury en https://faucet.solana.com.
+
+### Variables de entorno
+
+Documentadas en [`.env.example`](.env.example): `SOLANA_TREASURY_SECRET_KEY`, `SOLANA_RPC_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_BUCKET`, `FIRECRAWL_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`.
+
+> **Seguridad**: `.env`, `.env.local` y `.treasury-devnet.json` están en `.gitignore`. La service role key y las API keys se usan solo en el servidor. Usá la Treasury **solo en Devnet**.
+
+## Deploy en Vercel
+
+1. Importá el repo en Vercel.
+2. Cargá las variables de entorno (Project → Settings → Environment Variables).
+3. Deploy. La PWA (manifest + service worker) queda instalable desde el celular.
+
+## Licencia
+
+MIT

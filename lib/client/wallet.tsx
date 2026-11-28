@@ -1,0 +1,209 @@
+"use client";
+
+import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { SOLANA_RPC_URL } from "../config";
+
+export type WalletMode = "demo" | "phantom" | "solflare";
+
+interface InjectedProvider {
+  isPhantom?: boolean;
+  isSolflare?: boolean;
+  publicKey?: { toString(): string } | null;
+  connect(opts?: { onlyIfTrusted?: boolean }): Promise<{ publicKey?: { toString(): string } } | boolean | void>;
+  disconnect(): Promise<void>;
+}
+
+declare global {
+  interface Window {
+    phantom?: { solana?: InjectedProvider };
+    solana?: InjectedProvider;
+    solflare?: InjectedProvider;
+  }
+}
+
+const DEMO_KEY = "ecopulse.demoWallet.v1";
+const MODE_KEY = "ecopulse.walletMode.v1";
+
+interface WalletState {
+  mode: WalletMode | null;
+  address: string | null;
+  balance: number | null;
+  connecting: boolean;
+  error: string | null;
+  connectDemo: () => string;
+  connectInjected: (which: "phantom" | "solflare") => Promise<void>;
+  disconnect: () => Promise<void>;
+  resetDemo: () => void;
+  refreshBalance: () => Promise<void>;
+  requestAirdrop: () => Promise<string>;
+  hasInjected: { phantom: boolean; solflare: boolean };
+}
+
+const Ctx = createContext<WalletState | null>(null);
+
+function getProvider(which: "phantom" | "solflare"): InjectedProvider | null {
+  if (typeof window === "undefined") return null;
+  if (which === "phantom") {
+    const p = window.phantom?.solana ?? window.solana;
+    return p?.isPhantom ? p : null;
+  }
+  return window.solflare?.isSolflare ? window.solflare : null;
+}
+
+function loadOrCreateDemo(): Keypair {
+  const raw = localStorage.getItem(DEMO_KEY);
+  if (raw) {
+    try {
+      return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw) as number[]));
+    } catch {
+      /* regenerate */
+    }
+  }
+  const kp = Keypair.generate();
+  localStorage.setItem(DEMO_KEY, JSON.stringify(Array.from(kp.secretKey)));
+  return kp;
+}
+
+function extractKey(res: unknown, provider: InjectedProvider): string | null {
+  const fromRes = (res as { publicKey?: { toString(): string } } | undefined)?.publicKey;
+  return (fromRes ?? provider.publicKey)?.toString() ?? null;
+}
+
+export function WalletProvider({ children }: { children: ReactNode }) {
+  const [mode, setMode] = useState<WalletMode | null>(null);
+  const [address, setAddress] = useState<string | null>(null);
+  const [balance, setBalance] = useState<number | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [hasInjected, setHasInjected] = useState({ phantom: false, solflare: false });
+  const connection = useRef<Connection | null>(null);
+
+  const conn = useCallback(() => (connection.current ??= new Connection(SOLANA_RPC_URL, "confirmed")), []);
+
+  const setConnected = useCallback((m: WalletMode, addr: string) => {
+    setMode(m);
+    setAddress(addr);
+    setError(null);
+    localStorage.setItem(MODE_KEY, m);
+  }, []);
+
+  const connectDemo = useCallback(() => {
+    const addr = loadOrCreateDemo().publicKey.toBase58();
+    setConnected("demo", addr);
+    return addr;
+  }, [setConnected]);
+
+  const connectInjected = useCallback(
+    async (which: "phantom" | "solflare", silent = false) => {
+      const provider = getProvider(which);
+      if (!provider) {
+        if (silent) return;
+        const target = encodeURIComponent(window.location.href);
+        const ref = encodeURIComponent(window.location.origin);
+        const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+        if (isMobile) {
+          window.location.href =
+            which === "phantom"
+              ? `https://phantom.app/ul/browse/${target}?ref=${ref}`
+              : `https://solflare.com/ul/v1/browse/${target}?ref=${ref}`;
+        } else {
+          setError(`${which === "phantom" ? "Phantom" : "Solflare"} no está instalada. Usá la Demo Wallet.`);
+        }
+        return;
+      }
+      setConnecting(true);
+      try {
+        const res = await provider.connect(silent ? { onlyIfTrusted: true } : undefined);
+        const key = extractKey(res, provider);
+        if (!key) throw new Error("La wallet no devolvió una clave pública");
+        new PublicKey(key);
+        setConnected(which, key);
+      } catch (e) {
+        if (!silent) setError(e instanceof Error ? e.message : "Conexión rechazada");
+      } finally {
+        setConnecting(false);
+      }
+    },
+    [setConnected],
+  );
+
+  const disconnect = useCallback(async () => {
+    if (mode === "phantom" || mode === "solflare") {
+      await getProvider(mode)?.disconnect().catch(() => undefined);
+    }
+    localStorage.removeItem(MODE_KEY);
+    setMode(null);
+    setAddress(null);
+    setBalance(null);
+  }, [mode]);
+
+  const resetDemo = useCallback(() => {
+    localStorage.removeItem(DEMO_KEY);
+    setBalance(null);
+    connectDemo();
+  }, [connectDemo]);
+
+  const refreshBalance = useCallback(async () => {
+    if (!address) return;
+    try {
+      const lamports = await conn().getBalance(new PublicKey(address), "confirmed");
+      setBalance(lamports / LAMPORTS_PER_SOL);
+    } catch {
+      setBalance(null);
+    }
+  }, [address, conn]);
+
+  const requestAirdrop = useCallback(async () => {
+    if (!address) throw new Error("Sin wallet");
+    const c = conn();
+    const sig = await c.requestAirdrop(new PublicKey(address), LAMPORTS_PER_SOL);
+    const bh = await c.getLatestBlockhash();
+    await c.confirmTransaction({ signature: sig, ...bh }, "confirmed");
+    await refreshBalance();
+    return sig;
+  }, [address, conn, refreshBalance]);
+
+  useEffect(() => {
+    const detect = () => setHasInjected({ phantom: !!getProvider("phantom"), solflare: !!getProvider("solflare") });
+    detect();
+    const t = setTimeout(detect, 800);
+    const saved = localStorage.getItem(MODE_KEY) as WalletMode | null;
+    if (saved === "demo") connectDemo();
+    else if (saved === "phantom" || saved === "solflare") setTimeout(() => connectInjected(saved, true), 500);
+    return () => clearTimeout(t);
+  }, [connectDemo, connectInjected]);
+
+  useEffect(() => {
+    if (!address) return;
+    refreshBalance();
+    const id = setInterval(refreshBalance, 20_000);
+    return () => clearInterval(id);
+  }, [address, refreshBalance]);
+
+  const value = useMemo<WalletState>(
+    () => ({
+      mode,
+      address,
+      balance,
+      connecting,
+      error,
+      connectDemo,
+      connectInjected: (w) => connectInjected(w),
+      disconnect,
+      resetDemo,
+      refreshBalance,
+      requestAirdrop,
+      hasInjected,
+    }),
+    [mode, address, balance, connecting, error, connectDemo, connectInjected, disconnect, resetDemo, refreshBalance, requestAirdrop, hasInjected],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useWallet() {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useWallet fuera de WalletProvider");
+  return v;
+}

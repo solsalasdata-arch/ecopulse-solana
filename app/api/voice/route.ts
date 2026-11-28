@@ -1,0 +1,56 @@
+import { NextResponse } from "next/server";
+import { buildBriefing } from "@/lib/briefing";
+import { jsonError } from "@/lib/server/http";
+import { listReports } from "@/lib/server/store";
+import { isZone, ZONES } from "@/lib/zones";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+const ELEVEN_TIMEOUT_MS = 15_000;
+
+/**
+ * Zone safety briefing. Builds a ≤45-word text from the 3 most severe alerts (or uses `text`),
+ * and returns ElevenLabs audio/mpeg when ELEVENLABS_API_KEY is set. Otherwise returns JSON with
+ * the text so the client can fall back to the browser's speechSynthesis.
+ */
+export async function POST(req: Request) {
+  const body = (await req.json().catch(() => ({}))) as { zone?: unknown; text?: unknown };
+  let text = typeof body.text === "string" ? body.text.trim().slice(0, 600) : "";
+  if (!text) {
+    const zone = isZone(body.zone) ? body.zone : "all";
+    const { reports } = await listReports();
+    text = buildBriefing(reports.filter(ZONES[zone].test), ZONES[zone].label);
+  }
+  if (!text) return jsonError(400, "Texto requerido");
+
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  if (!apiKey) return NextResponse.json({ ok: false, engine: "browser", text, error: "ElevenLabs no configurado" });
+
+  try {
+    const voiceId = process.env.ELEVENLABS_VOICE_ID || "EXAVITQu4vr4xnSDxMaL";
+    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
+      method: "POST",
+      headers: { "xi-api-key": apiKey, "Content-Type": "application/json", Accept: "audio/mpeg" },
+      body: JSON.stringify({
+        text,
+        model_id: "eleven_multilingual_v2",
+        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+      }),
+      signal: AbortSignal.timeout(ELEVEN_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`ElevenLabs HTTP ${res.status}`);
+    const audio = await res.arrayBuffer();
+    return new Response(audio, {
+      headers: {
+        "Content-Type": "audio/mpeg",
+        "Cache-Control": "no-store",
+        "X-Briefing-Text": encodeURIComponent(text),
+      },
+    });
+  } catch (e) {
+    const error = e instanceof Error ? e.message : String(e);
+    console.warn("[EcoPulse] ElevenLabs falló, fallback a voz del navegador:", error);
+    return NextResponse.json({ ok: false, engine: "browser", text, error });
+  }
+}
