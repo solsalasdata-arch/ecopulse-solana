@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { BadgeCheck, Check, ExternalLink, MapPin, ShieldCheck, Square, Volume2 } from "lucide-react";
 import { reportSpeechText } from "@/lib/briefing";
-import { explorerAddressUrl, shortAddress } from "@/lib/config";
+import { explorerAddressUrl, MIN_SELF_ANCHOR_SOL, shortAddress } from "@/lib/config";
 import { timeAgo } from "@/lib/format";
 import { useReports } from "@/lib/client/reports";
 import { speak, stopSpeech } from "@/lib/client/speech";
@@ -13,7 +13,7 @@ import type { EcoReport } from "@/lib/types";
 import { CategoryBadge, SeverityBadge, Spinner, TrustScore, Waveform } from "./ui";
 
 export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose: () => void }) {
-  const { address, connectDemo } = useWallet();
+  const { address, connectDemo, balance, sendMemo } = useWallet();
   const { confirm, anchor, anchorStates, treasury } = useReports();
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
@@ -28,6 +28,8 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
 
   const alreadyConfirmed = !!address && r.confirmedBy.includes(address);
   const isOwn = !!address && r.walletAddress === address;
+  const selfAnchor = treasury?.funded === false && isOwn && (balance ?? 0) >= MIN_SELF_ANCHOR_SOL;
+  const anchorBlocked = treasury?.funded === false && !selfAnchor;
 
   const onConfirm = async () => {
     const wallet = address ?? connectDemo();
@@ -55,8 +57,8 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
 
   const onAnchor = async () => {
     try {
-      const updated = await anchor(r.id);
-      toast("Evidencia anclada en Solana Devnet", "success", updated.explorerUrl ?? undefined);
+      const updated = await anchor(r.id, selfAnchor ? sendMemo : undefined);
+      toast(updated.rewardLamports ? "Evidencia anclada en Solana Devnet" : "Evidencia anclada con tu wallet", "success", updated.explorerUrl ?? undefined);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Error al anclar", "error");
     }
@@ -150,11 +152,17 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
             <button
               type="button"
               onClick={onAnchor}
-              disabled={anchorState === "pending" || treasury?.configured === false}
+              disabled={anchorState === "pending" || anchorBlocked}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-3 text-sm font-semibold text-violet-200 disabled:opacity-50"
             >
               {anchorState === "pending" ? <Spinner /> : <SolanaGlyph />}
-              {treasury?.configured === false ? "Anclaje on-chain no configurado" : anchorState === "pending" ? "Anclando en Devnet…" : "Anclar evidencia en Solana"}
+              {anchorState === "pending"
+                ? "Anclando en Devnet…"
+                : selfAnchor
+                  ? "Anclar con mi wallet (paga la comisión)"
+                  : anchorBlocked
+                    ? "Treasury sin fondos en Devnet"
+                    : "Anclar evidencia en Solana"}
             </button>
           )}
           {r.walletAddress && (

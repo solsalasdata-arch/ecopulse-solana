@@ -1,8 +1,9 @@
 "use client";
 
-import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
+import { Buffer } from "buffer";
+import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { SOLANA_RPC_URL } from "../config";
+import { MEMO_PROGRAM_ID, SOLANA_RPC_URL } from "../config";
 
 export type WalletMode = "demo" | "phantom" | "solflare";
 
@@ -12,6 +13,8 @@ interface InjectedProvider {
   publicKey?: { toString(): string } | null;
   connect(opts?: { onlyIfTrusted?: boolean }): Promise<{ publicKey?: { toString(): string } } | boolean | void>;
   disconnect(): Promise<void>;
+  signAndSendTransaction?(tx: Transaction): Promise<{ signature: string } | string>;
+  signTransaction?(tx: Transaction): Promise<Transaction>;
 }
 
 declare global {
@@ -37,6 +40,8 @@ interface WalletState {
   resetDemo: () => void;
   refreshBalance: () => Promise<void>;
   requestAirdrop: () => Promise<string>;
+  /** Signs and sends a SPL Memo paid by the connected wallet; returns the confirmed signature. */
+  sendMemo: (memo: string) => Promise<string>;
   hasInjected: { phantom: boolean; solflare: boolean };
 }
 
@@ -164,6 +169,40 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     return sig;
   }, [address, conn, refreshBalance]);
 
+  const sendMemo = useCallback(
+    async (memo: string) => {
+      if (!address || !mode) throw new Error("Conectá una wallet");
+      const c = conn();
+      const payer = new PublicKey(address);
+      const bh = await c.getLatestBlockhash("confirmed");
+      const tx = new Transaction({ feePayer: payer, ...bh }).add(
+        new TransactionInstruction({
+          programId: new PublicKey(MEMO_PROGRAM_ID),
+          keys: [{ pubkey: payer, isSigner: true, isWritable: false }],
+          data: Buffer.from(memo, "utf8"),
+        }),
+      );
+      let signature: string;
+      if (mode === "demo") {
+        tx.sign(loadOrCreateDemo());
+        signature = await c.sendRawTransaction(tx.serialize());
+      } else {
+        const provider = getProvider(mode);
+        if (!provider) throw new Error("Wallet no disponible");
+        if (provider.signAndSendTransaction) {
+          const res = await provider.signAndSendTransaction(tx);
+          signature = typeof res === "string" ? res : res.signature;
+        } else if (provider.signTransaction) {
+          signature = await c.sendRawTransaction((await provider.signTransaction(tx)).serialize());
+        } else throw new Error("La wallet no permite firmar transacciones");
+      }
+      await c.confirmTransaction({ signature, ...bh }, "confirmed");
+      refreshBalance().catch(() => undefined);
+      return signature;
+    },
+    [address, mode, conn, refreshBalance],
+  );
+
   useEffect(() => {
     const detect = () => setHasInjected({ phantom: !!getProvider("phantom"), solflare: !!getProvider("solflare") });
     detect();
@@ -194,9 +233,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       resetDemo,
       refreshBalance,
       requestAirdrop,
+      sendMemo,
       hasInjected,
     }),
-    [mode, address, balance, connecting, error, connectDemo, connectInjected, disconnect, resetDemo, refreshBalance, requestAirdrop, hasInjected],
+    [mode, address, balance, connecting, error, connectDemo, connectInjected, disconnect, resetDemo, refreshBalance, requestAirdrop, sendMemo, hasInjected],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

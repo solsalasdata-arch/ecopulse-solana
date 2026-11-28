@@ -30,7 +30,7 @@ Next.js 14 (App Router) · TypeScript · Tailwind · Leaflet/react-leaflet · lu
 | `POST /api/reports/[id]/confirm` | Confirmación ciudadana (sube el Trust Score). |
 | `POST /api/verify` | `{ category, location_name, description, lat, lng }` → Firecrawl Search (timeout 6 s) → `trust_score`, `verification_summary`, `verification_source`. Fallback heurístico: validación geográfica, integridad SHA-256, precisión GPS y coherencia de la descripción. |
 | `POST /api/voice` | Briefing en español (≤45 palabras) con las 3 alertas más severas → ElevenLabs TTS `eleven_multilingual_v2` (`audio/mpeg`). Sin key responde JSON y el cliente usa `speechSynthesis`. |
-| `POST /api/solana/anchor` | Desde la Treasury: instrucción SPL Memo `{"app":"EcoPulse","id","cat","sha256","score"}` + transferencia de 0.005 SOL. Devuelve `signature` y `explorerUrl`. |
+| `POST /api/solana/anchor` | Desde la Treasury: instrucción SPL Memo `{"app":"EcoPulse","id","cat","sha256","score"}` + transferencia de 0.005 SOL. Devuelve `signature` y `explorerUrl`. Si la treasury no tiene fondos, la wallet del reportero (Demo, Phantom o Solflare) firma el mismo memo y paga solo la comisión; el server recibe `{ reportId, signature }` y verifica on-chain firma, memo y hash antes de guardarlo (sin recompensa). `GET` informa `configured` y `funded`. |
 
 ### Supabase
 

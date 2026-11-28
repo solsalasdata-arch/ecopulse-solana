@@ -19,3 +19,6 @@ export function shortAddress(a: string | null | undefined, n = 4) {
 
 export const TREASURY_PUBLIC_KEY =
   process.env.NEXT_PUBLIC_TREASURY_PUBLIC_KEY || "CKnXaY4tsgrx8RetpPTD1pck9Yf8mxZJSzoRGL2i7gS7";
+
+/** Minimum reporter balance to pay a memo fee itself when the treasury is unfunded. */
+export const MIN_SELF_ANCHOR_SOL = 0.00001;

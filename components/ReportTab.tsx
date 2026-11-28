@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Camera, Check, ExternalLink, Loader2, LocateFixed, Map as MapIcon, ShieldCheck } from "lucide-react";
 import { CATEGORIES, CATEGORY_KEYS, SEVERITIES, SEVERITY_KEYS } from "@/lib/categories";
-import { REWARD_SOL, shortAddress } from "@/lib/config";
+import { MIN_SELF_ANCHOR_SOL, REWARD_SOL, shortAddress } from "@/lib/config";
 import { compressImage, sha256File } from "@/lib/client/hash";
 import { useReports } from "@/lib/client/reports";
 import { useToast } from "@/lib/client/toast";
@@ -21,7 +21,7 @@ type Geo = { lat: number; lng: number; accuracy: number | null; source: "gps" | 
 type Step = "idle" | "saving" | "anchoring" | "done";
 
 export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
-  const { address, mode, connectDemo } = useWallet();
+  const { address, mode, connectDemo, balance, sendMemo } = useWallet();
   const { submit, anchor, treasury } = useReports();
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -35,6 +35,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
   const [severity, setSeverity] = useState<Severity>("medium");
   const [description, setDescription] = useState("");
   const [step, setStep] = useState<Step>("idle");
+  const selfAnchor = treasury?.funded === false && (balance ?? 0) >= MIN_SELF_ANCHOR_SOL;
   const [result, setResult] = useState<{ report: EcoReport; anchorError?: string } | null>(null);
 
   const locate = useCallback(() => {
@@ -121,9 +122,9 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
 
     setStep("anchoring");
     try {
-      const anchored = await anchor(report.id);
+      const anchored = await anchor(report.id, selfAnchor ? sendMemo : undefined);
       setResult({ report: anchored });
-      toast(`Anclado en Devnet · +${REWARD_SOL} SOL`, "success", anchored.explorerUrl ?? undefined);
+      toast(anchored.rewardLamports ? `Anclado en Devnet · +${REWARD_SOL} SOL` : "Anclado en Devnet con tu wallet", "success", anchored.explorerUrl ?? undefined);
     } catch (err) {
       setResult({ report, anchorError: err instanceof Error ? err.message : "Error al anclar" });
     }
@@ -141,7 +142,13 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
           <StepRow
             done={!!r.signature}
             error={result.anchorError}
-            label={r.signature ? `Anclado en Solana Devnet · +${(r.rewardLamports / 1e9).toFixed(3)} SOL` : "Anclaje on-chain pendiente"}
+            label={
+              r.signature
+                ? r.rewardLamports
+                  ? `Anclado en Solana Devnet · +${(r.rewardLamports / 1e9).toFixed(3)} SOL`
+                  : "Anclado en Solana Devnet con tu wallet"
+                : "Anclaje on-chain pendiente"
+            }
             detail={r.signature ?? result.anchorError}
             mono={!!r.signature}
           />
@@ -341,8 +348,10 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
           {step === "idle" && (address ? "Enviar y anclar en Solana" : "Activar Demo Wallet y enviar")}
         </button>
         <p className="text-center text-[11px] text-slate-500">
-          {treasury?.configured === false
-            ? "La treasury no está configurada: el reporte se guarda pero no se ancla on-chain."
+          {treasury?.funded === false
+            ? selfAnchor
+              ? "Treasury sin fondos: tu wallet firma el memo on-chain y paga solo la comisión (~0.000005 SOL)."
+              : "Treasury sin fondos: el reporte se guarda y podés anclarlo después desde Impacto."
             : `Recompensa: ${REWARD_SOL} SOL de Devnet + memo on-chain con el hash de tu evidencia.`}
         </p>
       </div>

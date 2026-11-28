@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { EcoReport, NewReportInput } from "../types";
 import { getRealtimeClient } from "./realtime";
 
@@ -12,12 +12,13 @@ interface ReportsState {
   loading: boolean;
   live: boolean;
   lastLiveId: string | null;
-  treasury: { configured: boolean; address: string | null } | null;
+  treasury: { configured: boolean; funded: boolean; address: string | null } | null;
   anchorStates: Record<string, AnchorState>;
   refresh: () => Promise<void>;
   submit: (input: NewReportInput) => Promise<EcoReport>;
   confirm: (id: string, wallet: string) => Promise<EcoReport>;
-  anchor: (id: string) => Promise<EcoReport>;
+  /** Treasury pays fee + reward when funded; otherwise `sendMemo` lets the reporter wallet anchor it (no reward). */
+  anchor: (id: string, sendMemo?: (memo: string) => Promise<string>) => Promise<EcoReport>;
 }
 
 const Ctx = createContext<ReportsState | null>(null);
@@ -38,7 +39,11 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
   const [live, setLive] = useState(false);
   const [lastLiveId, setLastLiveId] = useState<string | null>(null);
 
+  const reportsRef = useRef<EcoReport[]>([]);
+  reportsRef.current = reports;
+
   const upsert = useCallback((r: EcoReport) => {
+    reportsRef.current = [r, ...reportsRef.current.filter((p) => p.id !== r.id)];
     setReports((prev) => {
       const i = prev.findIndex((p) => p.id === r.id);
       if (i === -1) return [r, ...prev];
@@ -60,9 +65,9 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refresh().catch(() => undefined);
-    api<{ configured: boolean; treasury: string | null }>("/api/solana/anchor")
-      .then((d) => setTreasury({ configured: d.configured, address: d.treasury }))
-      .catch(() => setTreasury({ configured: false, address: null }));
+    api<{ configured: boolean; funded: boolean; treasury: string | null }>("/api/solana/anchor")
+      .then((d) => setTreasury({ configured: d.configured, funded: d.funded, address: d.treasury }))
+      .catch(() => setTreasury({ configured: false, funded: false, address: null }));
     const id = setInterval(() => refresh().catch(() => undefined), 30_000);
     return () => clearInterval(id);
   }, [refresh]);
@@ -89,10 +94,16 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const anchor = useCallback(
-    async (id: string) => {
+    async (id: string, sendMemo?: (memo: string) => Promise<string>) => {
       setAnchorStates((s) => ({ ...s, [id]: { status: "pending" } }));
       try {
-        const data = await api<{ report: EcoReport }>("/api/solana/anchor", { method: "POST", body: JSON.stringify({ reportId: id }) });
+        let body: Record<string, string> = { reportId: id };
+        const r = reportsRef.current.find((x) => x.id === id);
+        if (!treasury?.funded && sendMemo && r) {
+          const memo = JSON.stringify({ app: "EcoPulse", id: r.id, cat: r.category, sha256: r.sha256, score: r.trustScore });
+          body = { reportId: id, signature: await sendMemo(memo) };
+        }
+        const data = await api<{ report: EcoReport }>("/api/solana/anchor", { method: "POST", body: JSON.stringify(body) });
         upsert(data.report);
         setAnchorStates((s) => ({ ...s, [id]: { status: "done" } }));
         return data.report;
@@ -102,7 +113,7 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
         throw e;
       }
     },
-    [upsert],
+    [upsert, treasury],
   );
 
   const submit = useCallback(

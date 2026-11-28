@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Anchor, BadgeCheck, Download, ExternalLink, RefreshCw, Zap } from "lucide-react";
 import { CATEGORIES } from "@/lib/categories";
-import { explorerAddressUrl, REWARD_SOL, shortAddress } from "@/lib/config";
+import { explorerAddressUrl, MIN_SELF_ANCHOR_SOL, REWARD_SOL, shortAddress } from "@/lib/config";
 import { formatSol, timeAgo } from "@/lib/format";
 import { exportDataset } from "@/lib/client/export";
 import { useReports } from "@/lib/client/reports";
@@ -44,10 +44,11 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
     }
   };
 
+  const selfAnchor = !treasury?.funded && (w.balance ?? 0) >= MIN_SELF_ANCHOR_SOL;
   const onRetry = async (id: string) => {
     try {
-      const r = await anchor(id);
-      toast("Anclado en Solana Devnet", "success", r.explorerUrl ?? undefined);
+      const r = await anchor(id, selfAnchor ? w.sendMemo : undefined);
+      toast(r.rewardLamports ? "Anclado en Solana Devnet" : "Anclado con tu wallet en Devnet", "success", r.explorerUrl ?? undefined);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Error", "error");
     }
@@ -158,13 +159,13 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
                     </button>
                     {r.explorerUrl ? (
                       <a href={r.explorerUrl} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 rounded-lg bg-emerald-400/10 px-2 py-1 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/40">
-                        +{(r.rewardLamports / 1e9).toFixed(3)} SOL <ExternalLink className="h-3 w-3" aria-hidden />
+                        {r.rewardLamports ? `+${(r.rewardLamports / 1e9).toFixed(3)} SOL` : "On-chain"} <ExternalLink className="h-3 w-3" aria-hidden />
                       </a>
                     ) : (
                       <button
                         type="button"
                         onClick={() => onRetry(r.id)}
-                        disabled={pending || treasury?.configured === false}
+                        disabled={pending || (!!treasury && !treasury.funded && !selfAnchor)}
                         className="flex shrink-0 items-center gap-1 rounded-lg bg-amber-400/10 px-2 py-1 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-400/40 disabled:opacity-50"
                       >
                         {pending ? <Spinner className="h-3 w-3" /> : <Anchor className="h-3 w-3" aria-hidden />} Anclar

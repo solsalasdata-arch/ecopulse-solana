@@ -101,25 +101,63 @@ function heuristic(i: VerifyInput) {
   return { score: clamp(score), notes };
 }
 
-async function firecrawlSearch(i: VerifyInput, apiKey: string) {
-  const zone = i.locationName && !/^-?\d/.test(i.locationName) ? i.locationName.replace(/\(.*?\)/g, "").trim() : "Argentina";
+const OFFICIAL_SITES = "(site:gob.ar OR site:gov.ar OR site:gob.bo OR site:gob.pe OR site:gob.cl OR site:gov.br OR site:reliefweb.int)";
+const NO_SOCIAL = "-site:facebook.com -site:instagram.com -site:tiktok.com -site:x.com -site:youtube.com";
+
+type SearchHit = { url?: string; title?: string; description?: string };
+
+async function firecrawlQuery(query: string, apiKey: string, signal: AbortSignal): Promise<SearchHit[]> {
   const res = await fetch(FIRECRAWL_URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ query: `${SEARCH_TERMS[i.category]} ${zone}`, limit: 5, lang: "es", tbs: "qdr:w" }),
-    signal: AbortSignal.timeout(FIRECRAWL_TIMEOUT_MS),
+    body: JSON.stringify({ query, limit: 5, lang: "es", tbs: "qdr:m" }),
+    signal,
     cache: "no-store",
   });
   if (!res.ok) throw new Error(`Firecrawl HTTP ${res.status}`);
-  const json = (await res.json()) as { success?: boolean; data?: { url?: string; title?: string; description?: string }[] };
+  const json = (await res.json()) as { success?: boolean; data?: SearchHit[] };
   if (json.success === false) throw new Error("Firecrawl success=false");
-  const words = KEYWORDS[i.category];
-  return (json.data ?? [])
-    .filter((d): d is { url: string; title?: string; description?: string } => typeof d.url === "string")
-    .map((d) => ({ title: (d.title || d.url).slice(0, 140), url: d.url, text: `${d.title ?? ""} ${d.description ?? ""}`.toLowerCase() }))
+  return json.data ?? [];
+}
+
+const hostOf = (u: string) => {
+  try {
+    return new URL(u).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+
+const fold = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+/** Runs an official-sites query and a no-social news query in parallel; keeps on-topic hits, official first. */
+async function firecrawlSearch(i: VerifyInput, apiKey: string) {
+  const zone = i.locationName && !/^-?\d/.test(i.locationName) ? i.locationName.replace(/\(.*?\)/g, "").trim() : "Argentina";
+  const places = zone.split(/[,·/]/).map((t) => fold(t.trim())).filter((t) => t.length > 2);
+  const signal = AbortSignal.timeout(FIRECRAWL_TIMEOUT_MS);
+  const base = `${SEARCH_TERMS[i.category]} ${zone}`;
+  const settled = await Promise.allSettled([
+    firecrawlQuery(`${base} ${OFFICIAL_SITES}`, apiKey, signal),
+    firecrawlQuery(`${base} ${NO_SOCIAL}`, apiKey, signal),
+  ]);
+  if (settled.every((r) => r.status === "rejected")) throw (settled[0] as PromiseRejectedResult).reason;
+
+  const words = KEYWORDS[i.category].map(fold);
+  const seen = new Set<string>();
+  const hits = settled
+    .flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+    .filter((d): d is SearchHit & { url: string } => typeof d.url === "string" && !seen.has(d.url) && !!seen.add(d.url))
+    .filter((d) => !/(^|\.)google\.[a-z.]+$/.test(hostOf(d.url)))
+    .map((d) => ({ title: (d.title || d.url).slice(0, 140), url: d.url, text: fold(`${d.title ?? ""} ${d.description ?? ""} ${d.url}`) }))
     .filter((d) => words.some((w) => d.text.includes(w)))
-    .map(({ title, url }) => ({ title, url, official: isOfficial(url) }))
-    .sort((a, b) => Number(b.official) - Number(a.official) || Number(isSocial(a.url)) - Number(isSocial(b.url)));
+    .map((d) => ({ title: d.title, url: d.url, official: isOfficial(d.url), local: places.some((p) => d.text.includes(p)), social: isSocial(d.url) }));
+
+  const rank = (h: (typeof hits)[number]) => Number(h.official) * 4 + Number(h.local) * 2 - Number(h.social) * 3;
+  const relevant = hits.filter((h) => h.local || h.official);
+  return (relevant.length ? relevant : hits.filter((h) => !h.social))
+    .sort((a, b) => rank(b) - rank(a))
+    .slice(0, 5)
+    .map(({ title, url, official }) => ({ title, url, official }));
 }
 
 export async function verifyReport(i: VerifyInput): Promise<VerifyResult> {
@@ -156,7 +194,7 @@ export async function verifyReport(i: VerifyInput): Promise<VerifyResult> {
       trustScore: score,
       summary: official
         ? `Coincide con fuente oficial (${host(official.url)}): ${official.title}`.slice(0, 220)
-        : `Firecrawl halló ${matches.length} reporte(s) públicos recientes de ${CATEGORIES[i.category].short.toLowerCase()} en la zona.`,
+        : `Firecrawl halló ${matches.length} fuente(s) recientes de ${CATEGORIES[i.category].short.toLowerCase()} en la zona; principal: ${host(matches[0].url)}.`,
       source: (official ?? matches[0]).url,
       engine: "firecrawl",
       status: statusFor(score),
