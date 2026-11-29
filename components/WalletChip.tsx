@@ -26,7 +26,7 @@ export function WalletChip({ onClick }: { onClick?: () => void }) {
     >
       <Wallet className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
       <span className="font-mono">{shortAddress(address)}</span>
-      <span className="text-slate-400">{mode === "demo" ? "demo" : mode}</span>
+      <span className="text-zinc-400">{mode === "demo" ? "demo" : mode}</span>
       <span className="font-semibold text-emerald-300">{formatSol(balance, 3)}</span>
     </button>
   );

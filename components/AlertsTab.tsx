@@ -71,7 +71,7 @@ export function AlertsTab({ onOpen }: { onOpen: (id: string) => void }) {
             <span className="block text-base font-bold">
               {loadingVoice ? "Generando voz…" : playing ? "Reproduciendo briefing…" : "Escuchar Briefing de Zona"}
             </span>
-            <span className="block text-xs text-slate-400">
+            <span className="block text-xs text-zinc-400">
               {ZONES[zone].label} · top 3 alertas · {voice?.engine === "browser" ? "voz del navegador" : "voz IA ElevenLabs"}
             </span>
           </span>
@@ -80,7 +80,7 @@ export function AlertsTab({ onOpen }: { onOpen: (id: string) => void }) {
           </span>
         </button>
         {voice?.text && (
-          <p className="-mt-2 rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2 text-xs italic text-slate-400">&ldquo;{voice.text}&rdquo;</p>
+          <p className="-mt-2 rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2 text-xs italic text-zinc-400">&ldquo;{voice.text}&rdquo;</p>
         )}
 
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
@@ -90,7 +90,7 @@ export function AlertsTab({ onOpen }: { onOpen: (id: string) => void }) {
               type="button"
               onClick={() => setZone(z)}
               aria-pressed={zone === z}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium ${zone === z ? "border-emerald-400/60 bg-emerald-400/10 text-emerald-300" : "border-slate-800 text-slate-400"}`}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium ${zone === z ? "border-emerald-400/60 bg-emerald-400/10 text-emerald-300" : "border-slate-800 text-zinc-400"}`}
             >
               {ZONES[z].label}
             </button>
@@ -99,15 +99,15 @@ export function AlertsTab({ onOpen }: { onOpen: (id: string) => void }) {
 
         <div className="grid grid-cols-4 gap-2 text-center">
           {(["critical", "high", "medium", "low"] as const).map((s) => (
-            <div key={s} className="rounded-xl border border-slate-800 bg-slate-900/60 py-2">
+            <div key={s} className="rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md py-2">
               <div className={`mx-auto mb-1 h-1.5 w-6 rounded-full ${SEVERITIES[s].dot}`} />
               <div className="font-mono text-lg font-bold">{counts[s]}</div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-500">{SEVERITIES[s].label}</div>
+              <div className="text-[10px] uppercase tracking-wider text-zinc-500">{SEVERITIES[s].label}</div>
             </div>
           ))}
         </div>
 
-        {loading && <p className="text-center text-sm text-slate-500">Cargando alertas…</p>}
+        {loading && <p className="text-center text-sm text-zinc-500">Cargando alertas…</p>}
 
         <ul className="space-y-2.5">
           {sorted.map((r) => {
@@ -129,7 +129,7 @@ export function AlertsTab({ onOpen }: { onOpen: (id: string) => void }) {
                       <TrustScore score={r.trustScore} compact />
                     </span>
                     <span className="mt-1 block truncate text-sm font-semibold">{r.title}</span>
-                    <span className="flex items-center gap-1 truncate text-xs text-slate-400">
+                    <span className="flex items-center gap-1 truncate text-xs text-zinc-400">
                       <span className="truncate">{r.locationName} · {timeAgo(r.createdAt)} · {r.confirmations}</span>
                       <BadgeCheck className="h-3 w-3 shrink-0" aria-hidden />
                       {r.signature && <Link2 className="h-3 w-3 shrink-0 text-violet-300" aria-label="on-chain" />}

@@ -64,15 +64,15 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
           {w.address ? (
             <>
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-slate-400">
+                <span className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-zinc-400">
                   <SolanaGlyph /> Solana Devnet · {w.mode === "demo" ? "Demo Wallet" : w.mode === "phantom" ? "Phantom" : "Solflare"}
                 </span>
-                <button type="button" onClick={() => w.disconnect()} className="text-xs text-slate-400 underline">
+                <button type="button" onClick={() => w.disconnect()} className="text-xs text-zinc-400 underline">
                   Desconectar
                 </button>
               </div>
               <p className="mt-3 font-mono text-3xl font-bold text-emerald-300">{formatSol(w.balance)}</p>
-              <a href={explorerAddressUrl(w.address)} target="_blank" rel="noreferrer" className="mt-1 block font-mono text-xs text-slate-400 underline">
+              <a href={explorerAddressUrl(w.address)} target="_blank" rel="noreferrer" className="mt-1 block font-mono text-xs text-zinc-400 underline">
                 {shortAddress(w.address, 8)} <ExternalLink className="inline h-3 w-3" aria-hidden />
               </a>
               <div className="mt-4 grid grid-cols-2 gap-2">
@@ -84,12 +84,12 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
                 >
                   {airdropping && <Spinner />} Airdrop 1 SOL
                 </button>
-                <button type="button" onClick={() => w.refreshBalance()} className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 px-3 py-2.5 text-sm font-semibold">
+                <button type="button" onClick={() => w.refreshBalance()} className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm font-semibold">
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Actualizar saldo
                 </button>
               </div>
               {w.mode === "demo" && (
-                <p className="mt-3 text-[11px] text-slate-500">
+                <p className="mt-3 text-[11px] text-zinc-500">
                   Demo Wallet guardada en este navegador (localStorage). Solo para Devnet.{" "}
                   <button type="button" onClick={w.resetDemo} className="underline">
                     Generar otra
@@ -100,7 +100,7 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
           ) : (
             <>
               <p className="text-base font-bold">Conectá una wallet</p>
-              <p className="mb-3 text-xs text-slate-400">Para firmar tus reportes y recibir recompensas en SOL de Devnet.</p>
+              <p className="mb-3 text-xs text-zinc-400">Para firmar tus reportes y recibir recompensas en SOL de Devnet.</p>
               <button
                 type="button"
                 onClick={w.connectDemo}
@@ -129,17 +129,17 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
           <Stat label="Confirmaciones dadas" value={confirmationsGiven} />
         </section>
         {mine.length > 0 && (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-3">
             <TrustScore score={avgTrust} />
-            <p className="mt-1 text-[11px] text-slate-500">Reputación promedio de tus reportes</p>
+            <p className="mt-1 text-[11px] text-zinc-500">Reputación promedio de tus reportes</p>
           </div>
         )}
 
         {/* History */}
         <section>
-          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Historial de reportes</h2>
+          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">Historial de reportes</h2>
           {mine.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-slate-800 p-4 text-center text-sm text-slate-500">
+            <p className="rounded-2xl border border-dashed border-slate-800 p-4 text-center text-sm text-zinc-500">
               Todavía no enviaste reportes. Usá el botón <span className="text-emerald-300">Reportar</span> para sumar tu primera evidencia.
             </p>
           ) : (
@@ -152,7 +152,7 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
                       <CategoryIcon category={r.category} />
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold">{r.title}</span>
-                        <span className="flex items-center gap-1 text-xs text-slate-400">
+                        <span className="flex items-center gap-1 text-xs text-zinc-400">
                           {timeAgo(r.createdAt)} · Trust {r.trustScore} · {r.confirmations} <BadgeCheck className="h-3 w-3" aria-hidden />
                         </span>
                       </span>
@@ -179,9 +179,9 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
         </section>
 
         {/* Export */}
-        <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
+        <section className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-4">
           <h2 className="text-sm font-bold">Exportar Dataset abierto</h2>
-          <p className="mb-3 text-xs text-slate-400">
+          <p className="mb-3 text-xs text-zinc-400">
             {reports.length} eventos con coordenadas, Trust Score, hash SHA-256 y firma Solana. Listo para QGIS, Kepler.gl o pandas.
           </p>
           <div className="grid grid-cols-2 gap-2">
@@ -195,7 +195,7 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
         </section>
 
         {/* Network */}
-        <section className="space-y-1 rounded-2xl border border-slate-800 p-4 text-xs text-slate-400">
+        <section className="space-y-1 rounded-2xl border border-slate-800 p-4 text-xs text-zinc-400">
           <Row k="Red" v="Solana Devnet" />
           <Row k="Recompensa por reporte" v={`${REWARD_SOL} SOL`} />
           <Row k="Programa" v="SPL Memo" />
@@ -220,9 +220,9 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
 
 function Stat({ label, value, accent = "text-slate-100" }: { label: string; value: string | number; accent?: string }) {
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
+    <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-3">
       <p className={`font-mono text-xl font-bold ${accent}`}>{value}</p>
-      <p className="text-[11px] text-slate-500">{label}</p>
+      <p className="text-[11px] text-zinc-500">{label}</p>
     </div>
   );
 }

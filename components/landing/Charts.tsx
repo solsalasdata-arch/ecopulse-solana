@@ -50,7 +50,7 @@ export function CategoryDonut({ reports }: { reports: EcoReport[] }) {
           return (
             <li key={s.k} className="flex items-center gap-2" title={t.data.catTip(s.n, t.cat[s.k])}>
               <Icon className="h-4 w-4" style={{ color: CATEGORIES[s.k].color }} aria-hidden />
-              <span className="text-slate-300">{t.catShort[s.k]}</span>
+              <span className="text-zinc-300">{t.catShort[s.k]}</span>
               <span className="ml-auto pl-3 font-mono font-semibold tabular-nums text-white">{s.n}</span>
             </li>
           );
@@ -79,7 +79,7 @@ export function SeverityBars({ reports }: { reports: EcoReport[] }) {
               transition={{ duration: 0.9, delay: 0.15 * i, ease: [0.2, 0.8, 0.2, 1] }}
             />
           </div>
-          <span className="text-[11px] uppercase tracking-wide text-slate-400">{t.sev[c.k]}</span>
+          <span className="text-[11px] uppercase tracking-wide text-zinc-400">{t.sev[c.k]}</span>
         </div>
       ))}
     </div>
@@ -115,7 +115,7 @@ export function TrustGauge({ value }: { value: number }) {
       </svg>
       <div className="absolute inset-x-0 bottom-0 text-center">
         <p className="font-mono text-4xl font-bold tabular-nums text-white">{Math.round(value)}</p>
-        <p className="text-xs text-slate-400">{t.data.gauge}</p>
+        <p className="text-xs text-zinc-400">{t.data.gauge}</p>
       </div>
     </div>
   );

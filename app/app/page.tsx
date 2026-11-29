@@ -36,7 +36,7 @@ export default function AppPage() {
       <WalletProvider>
         <ReportsProvider>
           <JudgeAutostart />
-          <main className="relative mx-auto flex h-[100dvh] w-full max-w-md flex-col overflow-hidden bg-slate-950 shadow-2xl shadow-black md:border-x md:border-slate-800">
+          <main className="relative mx-auto flex h-[100dvh] w-full max-w-md flex-col overflow-hidden bg-app shadow-2xl shadow-black md:border-x md:border-white/[0.06]">
             <div className="relative min-h-0 flex-1">
               <div className={tab === "map" ? "absolute inset-0" : "hidden"}>
                 <MapTab focusId={focusId} onFocusHandled={() => setFocusId(null)} active={tab === "map"} />

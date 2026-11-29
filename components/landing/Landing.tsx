@@ -4,6 +4,7 @@ import { motion, useScroll, useTransform } from "framer-motion";
 import {
   Activity,
   ArrowRight,
+  ArrowUpRight,
   BadgeCheck,
   Camera,
   Check,
@@ -42,7 +43,7 @@ import { CountUp, Reveal, TiltCard } from "./motion";
 
 const REPO = "https://github.com/solsalasdata-arch/ecopulse-solana";
 const MARKER_SIZE: Record<Severity, number> = { low: 0.035, medium: 0.05, high: 0.065, critical: 0.085 };
-const GLASS = "rounded-3xl border border-white/10 bg-white/[0.03] backdrop-blur-xl";
+const GLASS = "glass rounded-3xl";
 
 export function Landing() {
   return (
@@ -85,7 +86,7 @@ function LandingContent() {
   );
 
   return (
-    <div className="relative overflow-x-hidden bg-[#030507] text-slate-100">
+    <div className="relative overflow-x-hidden bg-[#05070a] text-zinc-100">
       <Nav />
       <Hero markers={markers} featured={byTrust[0]} />
       <Ticker reports={reports} />
@@ -126,7 +127,7 @@ function LangToggle() {
           onClick={() => setLang(o)}
           aria-pressed={lang === o}
           className={`rounded-full px-2.5 py-1 font-semibold uppercase transition ${
-            lang === o ? "bg-emerald-400 text-slate-950" : "text-slate-400 hover:text-white"
+            lang === o ? "bg-emerald-400 text-slate-950" : "text-zinc-400 hover:text-white"
           }`}
         >
           {o}
@@ -146,10 +147,10 @@ function Nav() {
     ["#stack", t.nav.arch],
   ];
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-[#030507]/70 backdrop-blur-xl">
-      <nav className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-3 sm:gap-6">
+    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:top-4 sm:pt-0">
+      <nav className="glass-dark mx-auto flex max-w-5xl items-center gap-3 rounded-2xl px-4 py-2 shadow-[0_10px_40px_rgba(0,0,0,0.45)] sm:gap-6 sm:rounded-full sm:pl-5 sm:pr-2">
         <Logo />
-        <div className="hidden gap-5 text-sm text-slate-400 lg:flex">
+        <div className="hidden gap-5 text-sm text-zinc-400 lg:flex">
           {links.map(([href, label]) => (
             <a key={href} href={href} className="transition hover:text-white">
               {label}
@@ -158,11 +159,14 @@ function Nav() {
         </div>
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
           <LangToggle />
+          <Link href="/app" className="hidden text-sm text-zinc-400 transition hover:text-white md:block">
+            {t.nav.openApp}
+          </Link>
           <Link
-            href="/app"
-            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400 px-3.5 py-2 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
+            href="/app?judge=1"
+            className="btn-glow inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-400 px-3.5 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-300"
           >
-            {t.nav.openApp} <ArrowRight className="hidden h-4 w-4 sm:block" aria-hidden />
+            <Zap className="h-4 w-4" fill="currentColor" aria-hidden /> Judge Mode
           </Link>
         </div>
       </nav>
@@ -179,7 +183,7 @@ function Aurora() {
         transition={{ duration: 16, repeat: Infinity, ease: "easeInOut" }}
       />
       <motion.div
-        className="absolute right-0 top-40 h-[20rem] w-[20rem] rounded-full bg-violet-500/15 blur-[90px] will-change-transform md:h-[24rem] md:w-[24rem]"
+        className="absolute right-0 top-40 h-[20rem] w-[20rem] rounded-full bg-cyan-500/15 blur-[90px] will-change-transform md:h-[24rem] md:w-[24rem]"
         animate={{ x: [0, -60, 0], y: [0, 60, 0] }}
         transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
       />
@@ -232,7 +236,7 @@ function Hero({ markers, featured }: { markers: GlobeMarker[]; featured?: EcoRep
             {[...wordsA, ...wordsB].map((w, i) => (
               <motion.span
                 key={`${w}-${i}`}
-                className={`mr-[0.22em] inline-block ${i >= wordsA.length ? "landing-gradient-text" : ""}`}
+                className={`mr-[0.22em] inline-block ${i >= wordsA.length ? "landing-gradient-text" : "text-title"}`}
                 initial={{ opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.05 + i * 0.06, ease: [0.2, 0.8, 0.2, 1] }}
@@ -243,7 +247,7 @@ function Hero({ markers, featured }: { markers: GlobeMarker[]; featured?: EcoRep
           </h1>
 
           <motion.p
-            className="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg"
+            className="mt-5 max-w-xl text-base leading-relaxed text-zinc-300 sm:text-lg"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.5 }}
@@ -256,7 +260,7 @@ function Hero({ markers, featured }: { markers: GlobeMarker[]; featured?: EcoRep
               <div className="flex flex-col">
                 <Link
                   href="/app?judge=1"
-                  className="group inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-emerald-400 px-4 py-3.5 text-[15px] font-semibold sm:px-6 sm:text-base text-slate-950 shadow-[0_0_40px_-8px] shadow-emerald-400/70 transition hover:bg-emerald-300"
+                  className="group inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-emerald-400 px-4 py-3.5 text-[15px] font-semibold sm:px-6 sm:text-base text-slate-950 btn-glow hover:bg-emerald-300"
                 >
                   <Zap className="h-5 w-5 shrink-0" fill="currentColor" aria-hidden />
                   {t.hero.primary}
@@ -275,7 +279,7 @@ function Hero({ markers, featured }: { markers: GlobeMarker[]; featured?: EcoRep
               href={REPO}
               target="_blank"
               rel="noreferrer"
-              className="mt-4 inline-flex items-center gap-1.5 text-sm text-slate-400 transition hover:text-white"
+              className="mt-4 inline-flex items-center gap-1.5 text-sm text-zinc-400 transition hover:text-white"
             >
               <Github className="h-4 w-4" aria-hidden /> {t.hero.repo} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
             </a>
@@ -298,7 +302,7 @@ function Hero({ markers, featured }: { markers: GlobeMarker[]; featured?: EcoRep
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-white">{reportTitle(featured, lang, t.catShort, t.sev)}</p>
-                  <p className="truncate text-[11px] text-slate-400">{featured.locationName}</p>
+                  <p className="truncate text-[11px] text-zinc-400">{featured.locationName}</p>
                 </div>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
@@ -316,7 +320,7 @@ function Hero({ markers, featured }: { markers: GlobeMarker[]; featured?: EcoRep
           )}
           {featured && (
             <motion.div
-              className="absolute bottom-[10%] right-0 w-44 rounded-2xl border border-violet-400/20 bg-[#070b10]/80 p-3 font-mono text-[10px] text-slate-300 shadow-2xl backdrop-blur-md sm:w-48"
+              className="absolute bottom-[10%] right-0 w-44 rounded-2xl border border-violet-400/20 bg-[#070b10]/80 p-3 font-mono text-[10px] text-zinc-300 shadow-2xl backdrop-blur-md sm:w-48"
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0, y: [0, 8, 0] }}
               transition={{ opacity: { delay: 1.2 }, x: { delay: 1.2 }, y: { duration: 6, repeat: Infinity, ease: "easeInOut" } }}
@@ -342,18 +346,18 @@ function Ticker({ reports }: { reports: EcoReport[] }) {
   const items = [...reports, ...reports];
   return (
     <div className="relative border-y border-white/10 bg-white/[0.02] py-3">
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#030507] to-transparent" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#030507] to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#05070a] to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#05070a] to-transparent" />
       <div className="flex overflow-hidden">
         <div className="flex shrink-0 animate-marquee gap-8 pr-8 will-change-transform">
           {items.map((r, i) => {
             const c = CATEGORIES[r.category];
             const Icon = c.icon;
             return (
-              <span key={`${r.id}-${i}`} className="flex items-center gap-2 whitespace-nowrap text-sm text-slate-300">
+              <span key={`${r.id}-${i}`} className="flex items-center gap-2 whitespace-nowrap text-sm text-zinc-300">
                 <Icon className="h-4 w-4" style={{ color: c.color }} aria-hidden />
                 <span className="font-medium text-white">{reportTitle(r, lang, t.catShort, t.sev)}</span>
-                <span className="text-slate-500">· {r.locationName}</span>
+                <span className="text-zinc-500">· {r.locationName}</span>
                 <span className="font-mono text-xs text-emerald-400/80">{r.trustScore}</span>
               </span>
             );
@@ -371,7 +375,7 @@ function SectionTitle({ kicker, title, text, id }: { kicker: string; title: stri
         {kicker}
       </p>
       <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white [text-wrap:balance] sm:text-4xl">{title}</h2>
-      {text && <p className="mt-4 text-slate-400">{text}</p>}
+      {text && <p className="mt-4 text-zinc-400">{text}</p>}
     </Reveal>
   );
 }
@@ -390,23 +394,23 @@ function Judges() {
                 <Timer className="h-4 w-4" aria-hidden /> {t.judges.kicker}
               </p>
               <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white">{t.judges.title}</h2>
-              <p className="mt-2 text-sm text-slate-400">{t.judges.text}</p>
+              <p className="mt-2 text-sm text-zinc-400">{t.judges.text}</p>
             </div>
             <ol className="grid flex-1 gap-3 sm:grid-cols-3">
               {t.judges.steps.map((s, i) => {
                 const Icon = icons[i];
                 return (
-                  <li key={s.title} className="group relative rounded-2xl border border-white/10 bg-[#030507]/60 p-4 transition hover:-translate-y-1 hover:border-emerald-400/40">
+                  <li key={s.title} className="group relative rounded-2xl border border-white/10 bg-[#05070a]/60 p-4 transition hover:-translate-y-1 hover:border-emerald-400/40">
                     <div className="flex items-center justify-between">
                       <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-400/10 text-emerald-300">
                         <Icon className="h-4 w-4" aria-hidden />
                       </span>
-                      <span className="font-mono text-xs text-slate-500">
+                      <span className="font-mono text-xs text-zinc-500">
                         {String(i + 1).padStart(2, "0")} · {s.t}
                       </span>
                     </div>
                     <h3 className="mt-3 font-semibold text-white">{s.title}</h3>
-                    <p className="mt-1 text-sm text-slate-400">{s.text}</p>
+                    <p className="mt-1 text-sm text-zinc-400">{s.text}</p>
                   </li>
                 );
               })}
@@ -415,11 +419,11 @@ function Judges() {
           <div className="relative mt-6 flex flex-wrap items-center gap-3">
             <Link
               href="/app?judge=1"
-              className="inline-flex items-center gap-2 rounded-2xl bg-emerald-400 px-5 py-3 font-semibold text-slate-950 transition hover:bg-emerald-300"
+              className="inline-flex items-center gap-2 rounded-2xl bg-emerald-400 px-5 py-3 font-semibold text-slate-950 btn-glow hover:bg-emerald-300"
             >
               <Zap className="h-4 w-4" fill="currentColor" aria-hidden /> {t.judges.cta} <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
-            <span className="font-mono text-xs text-slate-500">{t.hero.micro}</span>
+            <span className="font-mono text-xs text-zinc-500">{t.hero.micro}</span>
           </div>
         </div>
       </Reveal>
@@ -441,7 +445,7 @@ function Problem() {
               <div className="h-full rounded-3xl border border-rose-500/15 bg-gradient-to-b from-rose-500/10 to-transparent p-6">
                 <Icon className="h-7 w-7 text-rose-400" aria-hidden />
                 <h3 className="mt-4 text-lg font-semibold text-white">{p.title}</h3>
-                <p className="mt-1 text-sm text-slate-400">{p.text}</p>
+                <p className="mt-1 text-sm text-zinc-400">{p.text}</p>
               </div>
             </Reveal>
           );
@@ -474,11 +478,11 @@ function HowItWorks() {
                     <Icon className="h-5 w-5" aria-hidden />
                   </span>
                   <div className="pt-1">
-                    <p className="font-mono text-xs font-semibold text-slate-500">
+                    <p className="font-mono text-xs font-semibold text-zinc-500">
                       {t.how.step} {String(i + 1).padStart(2, "0")}
                     </p>
                     <h3 className="text-lg font-semibold text-white">{s.title}</h3>
-                    <p className="mt-1 text-slate-400">{s.text}</p>
+                    <p className="mt-1 text-zinc-400">{s.text}</p>
                   </div>
                 </li>
               </Reveal>
@@ -507,33 +511,41 @@ function LiveData({
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-transparent via-emerald-950/20 to-transparent" />
       <div className="relative mx-auto max-w-6xl px-5">
         <SectionTitle kicker={t.data.kicker} title={t.data.title} text={backend === "supabase" ? t.data.live : t.data.seed} />
-        <div className="mt-12 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="mt-12 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
           {t.data.kpis.map((label, i) => {
             const Icon = icons[i];
             return (
               <Reveal key={i} delay={i * 0.08}>
-                <div className={`${GLASS} p-5`}>
+                <div className={`${GLASS} h-full p-5`}>
                   <Icon className="h-5 w-5 text-emerald-400" aria-hidden />
-                  <p className="mt-3 font-mono text-3xl font-bold text-white">
+                  <p className="mt-3 font-mono text-3xl font-bold tabular-nums text-white">
                     <CountUp value={values[i]} />
                   </p>
-                  <p className="text-xs text-slate-400">{label}</p>
+                  <p className="text-xs text-zinc-400">{label}</p>
                 </div>
               </Reveal>
             );
           })}
-        </div>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          {[
-            <CategoryDonut key="d" reports={reports} />,
-            <SeverityBars key="s" reports={reports} />,
-            <TrustGauge key="g" value={stats.trust} />,
-            <ActivityArea key="a" reports={reports} />,
-          ].map((chart, i) => (
-            <Reveal key={i} delay={(i % 2) * 0.1}>
-              <Card title={t.data.cards[i]}>{chart}</Card>
-            </Reveal>
-          ))}
+          <Reveal className="col-span-2 h-full md:row-span-2">
+            <Card title={t.data.cards[0]}>
+              <CategoryDonut reports={reports} />
+            </Card>
+          </Reveal>
+          <Reveal className="col-span-2 h-full md:col-span-1" delay={0.1}>
+            <Card title={t.data.cards[2]}>
+              <TrustGauge value={stats.trust} />
+            </Card>
+          </Reveal>
+          <Reveal className="col-span-2 h-full md:col-span-1" delay={0.15}>
+            <Card title={t.data.cards[1]}>
+              <SeverityBars reports={reports} />
+            </Card>
+          </Reveal>
+          <Reveal className="col-span-2 h-full" delay={0.2}>
+            <Card title={t.data.cards[3]}>
+              <ActivityArea reports={reports} />
+            </Card>
+          </Reveal>
         </div>
       </div>
     </section>
@@ -543,7 +555,7 @@ function LiveData({
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className={`h-full ${GLASS} p-6`}>
-      <p className="mb-5 text-sm font-medium text-slate-400">{title}</p>
+      <p className="mb-5 text-sm font-medium text-zinc-400">{title}</p>
       {children}
     </div>
   );
@@ -563,7 +575,7 @@ function CopyHash({ hash }: { hash: string }) {
           setTimeout(() => setDone(false), 1500);
         });
       }}
-      className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-white/10 text-slate-400 transition hover:border-emerald-400/50 hover:text-emerald-300"
+      className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-white/10 text-zinc-400 transition hover:border-emerald-400/50 hover:text-emerald-300"
     >
       {done ? <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
     </button>
@@ -578,9 +590,10 @@ function ProofStatus({ r }: { r: EcoReport }) {
         href={r.explorerUrl}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-violet-400/30 bg-violet-400/10 px-2.5 py-1 font-mono text-[11px] text-violet-200 hover:bg-violet-400/20"
+        title={r.signature}
+        className="group inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-violet-400/30 bg-gradient-to-r from-violet-500/15 to-cyan-500/10 px-3 py-1 text-xs font-medium text-violet-100 transition duration-300 hover:border-violet-300/60 hover:shadow-[0_0_16px_rgba(139,92,246,0.35)]"
       >
-        {t.feed.viewTx} {r.signature.slice(0, 6)}… <ExternalLink className="h-3 w-3" aria-hidden />
+        {t.feed.viewTx} <ArrowUpRight className="h-3.5 w-3.5 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
       </a>
     );
   }
@@ -599,7 +612,7 @@ function ProofFeed({ reports, backend }: { reports: EcoReport[]; backend: string
       <SectionTitle kicker={t.feed.kicker} title={t.feed.title} text={t.feed.text} />
       <Reveal className="mt-12">
         <div className={`overflow-hidden ${GLASS} bg-[#05080c]/80`}>
-          <div className="flex flex-wrap items-center gap-3 border-b border-white/10 px-5 py-3 font-mono text-[11px] text-slate-400">
+          <div className="flex flex-wrap items-center gap-3 border-b border-white/10 px-5 py-3 font-mono text-[11px] text-zinc-400">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
@@ -609,7 +622,7 @@ function ProofFeed({ reports, backend }: { reports: EcoReport[]; backend: string
           </div>
 
           <table className="hidden w-full text-left text-sm md:table">
-            <thead className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
+            <thead className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
               <tr className="border-b border-white/5">
                 {t.feed.cols.map((c) => (
                   <th key={c} className="px-5 py-3 font-medium">
@@ -620,20 +633,17 @@ function ProofFeed({ reports, backend }: { reports: EcoReport[]; backend: string
             </thead>
             <tbody>
               {latest.map((r) => {
-                const c = CATEGORIES[r.category];
-                const Icon = c.icon;
                 return (
                   <tr key={r.id} className="border-b border-white/5 transition last:border-0 hover:bg-white/[0.03]">
                     <td className="px-5 py-3">
                       <span className="flex items-center gap-2">
-                        <Icon className="h-4 w-4 shrink-0" style={{ color: c.color }} aria-hidden />
-                        <span className="text-white">{t.catShort[r.category]}</span>
-                        <span className="font-mono text-[11px] text-slate-500">{t.sev[r.severity]}</span>
+                        <CatBadge r={r} />
+                        <span className="font-mono text-[11px] text-zinc-500">{t.sev[r.severity]}</span>
                       </span>
                     </td>
                     <td className="px-5 py-3">
-                      <p className="max-w-[16rem] truncate text-slate-300">{r.locationName}</p>
-                      <p className="font-mono text-[11px] text-slate-500">
+                      <p className="max-w-[16rem] truncate text-zinc-300">{r.locationName}</p>
+                      <p className="font-mono text-[11px] text-zinc-500">
                         {r.lat.toFixed(3)}, {r.lng.toFixed(3)}
                       </p>
                     </td>
@@ -657,20 +667,17 @@ function ProofFeed({ reports, backend }: { reports: EcoReport[]; backend: string
 
           <ul className="divide-y divide-white/5 md:hidden">
             {latest.map((r) => {
-              const c = CATEGORIES[r.category];
-              const Icon = c.icon;
               return (
                 <li key={r.id} className="space-y-2 px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <Icon className="h-4 w-4 shrink-0" style={{ color: c.color }} aria-hidden />
-                    <span className="text-sm font-medium text-white">{t.catShort[r.category]}</span>
-                    <span className="font-mono text-[11px] text-slate-500">{t.sev[r.severity]}</span>
+                    <CatBadge r={r} />
+                    <span className="font-mono text-[11px] text-zinc-500">{t.sev[r.severity]}</span>
                     <span className="ml-auto">
                       <TrustPill score={r.trustScore} />
                     </span>
                   </div>
-                  <p className="truncate text-xs text-slate-400">
-                    {r.locationName} <span className="font-mono text-slate-500">· {r.lat.toFixed(2)}, {r.lng.toFixed(2)}</span>
+                  <p className="truncate text-xs text-zinc-400">
+                    {r.locationName} <span className="font-mono text-zinc-500">· {r.lat.toFixed(2)}, {r.lng.toFixed(2)}</span>
                   </p>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs text-emerald-200/90">
@@ -688,6 +695,21 @@ function ProofFeed({ reports, backend }: { reports: EcoReport[]; backend: string
         </div>
       </Reveal>
     </section>
+  );
+}
+
+function CatBadge({ r }: { r: EcoReport }) {
+  const { t } = useLang();
+  const c = CATEGORIES[r.category];
+  const Icon = c.icon;
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium"
+      style={{ color: c.color, borderColor: `${c.color}40`, background: `${c.color}14` }}
+    >
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      {t.catShort[r.category]}
+    </span>
   );
 }
 
@@ -722,7 +744,7 @@ function Pilot({ reports }: { reports: EcoReport[] }) {
           <Reveal>
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.25em] text-emerald-400">{t.pilot.kicker}</p>
             <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white [text-wrap:balance] sm:text-4xl">{t.pilot.title}</h2>
-            <p className="mt-4 text-slate-400">{t.pilot.text}</p>
+            <p className="mt-4 text-zinc-400">{t.pilot.text}</p>
           </Reveal>
           <div className="mt-8 grid grid-cols-3 gap-3">
             {t.pilot.stats.map((s, i) => (
@@ -731,7 +753,7 @@ function Pilot({ reports }: { reports: EcoReport[] }) {
                   <p className="font-mono text-3xl font-bold text-white">
                     <CountUp value={values[i]} />
                   </p>
-                  <p className="mt-1 text-[11px] leading-tight text-slate-400">{s}</p>
+                  <p className="mt-1 text-[11px] leading-tight text-zinc-400">{s}</p>
                 </div>
               </Reveal>
             ))}
@@ -748,7 +770,7 @@ function Pilot({ reports }: { reports: EcoReport[] }) {
                   </span>
                   <div>
                     <h3 className="font-semibold text-white">{w.title}</h3>
-                    <p className="text-sm text-slate-400">{w.text}</p>
+                    <p className="text-sm text-zinc-400">{w.text}</p>
                   </div>
                 </div>
               </Reveal>
@@ -756,7 +778,7 @@ function Pilot({ reports }: { reports: EcoReport[] }) {
           })}
           <Reveal delay={0.25}>
             <div className={`${GLASS} p-5`}>
-              <p className="flex items-center gap-2 text-sm font-medium text-slate-300">
+              <p className="flex items-center gap-2 text-sm font-medium text-zinc-300">
                 <Globe2 className="h-4 w-4 text-emerald-400" aria-hidden /> {t.pilot.regionsTitle}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -764,7 +786,7 @@ function Pilot({ reports }: { reports: EcoReport[] }) {
                   <span
                     key={r}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${
-                      i === 0 ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200" : "border-white/10 text-slate-400"
+                      i === 0 ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200" : "border-white/10 text-zinc-400"
                     }`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${i === 0 ? "animate-pulse bg-emerald-400" : "bg-slate-600"}`} />
@@ -772,7 +794,7 @@ function Pilot({ reports }: { reports: EcoReport[] }) {
                   </span>
                 ))}
               </div>
-              <p className="mt-3 font-mono text-[11px] text-slate-500">
+              <p className="mt-3 font-mono text-[11px] text-zinc-500">
                 <span className="text-emerald-300">● {t.pilot.live}</span> · ○ {t.pilot.next}
               </p>
             </div>
@@ -797,7 +819,7 @@ function Showcase() {
           style={{ rotateX, rotateY, transformStyle: "preserve-3d" }}
           className="relative w-[250px] rounded-[2.5rem] border-[10px] border-[#11161d] bg-[#070b10] shadow-[0_40px_120px_-30px] shadow-emerald-500/40 sm:w-[300px]"
         >
-          <div className="absolute left-1/2 top-2 z-10 h-5 w-20 -translate-x-1/2 rounded-full bg-[#030507]" />
+          <div className="absolute left-1/2 top-2 z-10 h-5 w-20 -translate-x-1/2 rounded-full bg-[#05070a]" />
           <Image src="/landing/app-map.jpg" alt="EcoPulse live map" width={390} height={844} className="rounded-[1.8rem]" />
         </motion.div>
       </div>
@@ -805,7 +827,7 @@ function Showcase() {
         <Reveal>
           <p className="font-mono text-xs font-semibold uppercase tracking-[0.25em] text-emerald-400">{t.showcase.kicker}</p>
           <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">{t.showcase.title}</h2>
-          <p className="mt-4 text-slate-400">{t.showcase.text}</p>
+          <p className="mt-4 text-zinc-400">{t.showcase.text}</p>
         </Reveal>
         <div className="mt-8 space-y-5">
           {t.showcase.items.map((f, i) => {
@@ -818,7 +840,7 @@ function Showcase() {
                   </span>
                   <div>
                     <h3 className="font-semibold text-white">{f.title}</h3>
-                    <p className="text-sm text-slate-400">{f.text}</p>
+                    <p className="text-sm text-zinc-400">{f.text}</p>
                   </div>
                 </div>
               </Reveal>
@@ -866,15 +888,15 @@ function Architecture({ featured }: { featured?: EcoReport }) {
         ))}
       </div>
 
-      <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {t.arch.stack.map((s, i) => (
-          <Reveal key={s.name} delay={i * 0.08} className="h-full">
-            <TiltCard className="!border-white/10 !bg-white/[0.03]">
+          <Reveal key={s.name} delay={i * 0.08} className={`h-full ${i === 0 || i === 3 ? "lg:col-span-2" : ""}`}>
+            <TiltCard className="!border-white/[0.08] !bg-white/[0.03] transition-colors duration-300 hover:!border-emerald-500/40">
               <span className="font-mono text-[11px] font-semibold uppercase tracking-widest" style={{ color: STACK_COLORS[i] }}>
                 {String(i + 1).padStart(2, "0")} · {s.role}
               </span>
               <h3 className="mt-2 font-display text-xl font-bold text-white">{s.name}</h3>
-              <p className="mt-3 text-sm text-slate-400">{s.text}</p>
+              <p className="mt-3 text-sm text-zinc-400">{s.text}</p>
             </TiltCard>
           </Reveal>
         ))}
@@ -882,7 +904,7 @@ function Architecture({ featured }: { featured?: EcoReport }) {
 
       <Reveal className="mx-auto mt-10 max-w-2xl">
         <div className="overflow-hidden rounded-3xl border border-violet-400/20 bg-[#05080c]/90 shadow-2xl">
-          <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3 text-xs text-slate-400">
+          <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3 text-xs text-zinc-400">
             <span className="h-2.5 w-2.5 rounded-full bg-rose-500/70" />
             <span className="h-2.5 w-2.5 rounded-full bg-amber-400/70" />
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/70" />
@@ -893,7 +915,7 @@ function Architecture({ featured }: { featured?: EcoReport }) {
           <pre className="overflow-x-auto p-5 font-mono text-sm leading-relaxed text-emerald-200">{memo}</pre>
           <div className="flex flex-wrap items-center gap-3 border-t border-white/10 px-5 py-4 text-sm">
             <Coins className="h-4 w-4 text-amber-300" aria-hidden />
-            <span className="text-slate-300">
+            <span className="text-zinc-300">
               + <span className="font-mono">{REWARD_SOL}</span> {t.feed.reward}
             </span>
             <a
@@ -925,7 +947,7 @@ function FinalCta() {
         <div className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
           <Link
             href="/app?judge=1"
-            className="inline-flex items-center gap-2 rounded-2xl bg-emerald-400 px-6 py-3.5 font-semibold text-slate-950 transition hover:bg-emerald-300"
+            className="inline-flex items-center gap-2 rounded-2xl bg-emerald-400 px-6 py-3.5 font-semibold text-slate-950 btn-glow hover:bg-emerald-300"
           >
             <Zap className="h-5 w-5" fill="currentColor" aria-hidden /> {t.hero.primary}
           </Link>
@@ -936,7 +958,7 @@ function FinalCta() {
             <MapIcon className="h-5 w-5" aria-hidden /> {t.final.map}
           </Link>
         </div>
-        <p className="mt-3 font-mono text-[11px] text-slate-500">{t.hero.micro}</p>
+        <p className="mt-3 font-mono text-[11px] text-zinc-500">{t.hero.micro}</p>
       </Reveal>
     </section>
   );
@@ -979,17 +1001,17 @@ function Footer() {
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <Logo />
-          <p className="mt-3 max-w-xs text-sm text-slate-400">{t.footer.tagline}</p>
-          <p className="mt-4 text-xs text-slate-500">{t.footer.built}</p>
-          <p className="text-xs text-slate-500">{t.footer.event}</p>
+          <p className="mt-3 max-w-xs text-sm text-zinc-400">{t.footer.tagline}</p>
+          <p className="mt-4 text-xs text-zinc-500">{t.footer.built}</p>
+          <p className="text-xs text-zinc-500">{t.footer.event}</p>
         </div>
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-slate-500">{t.footer.network}</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">{t.footer.network}</p>
           <a
             href={explorerAddressUrl(TREASURY_PUBLIC_KEY)}
             target="_blank"
             rel="noreferrer"
-            className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-300 hover:border-white/20"
+            className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-300 hover:border-white/20"
           >
             <span className="relative flex h-2 w-2">
               {net.status === "online" && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full ${dot} opacity-75`} />}
@@ -998,23 +1020,23 @@ function Footer() {
             {t.footer[net.status]}
           </a>
           {net.slot && (
-            <p className="mt-2 font-mono text-[11px] text-slate-500">
+            <p className="mt-2 font-mono text-[11px] text-zinc-500">
               {t.footer.slot} #{net.slot.toLocaleString("en-US")}
             </p>
           )}
-          <p className="mt-1 truncate font-mono text-[11px] text-slate-600">treasury {TREASURY_PUBLIC_KEY.slice(0, 4)}…{TREASURY_PUBLIC_KEY.slice(-4)}</p>
+          <p className="mt-1 truncate font-mono text-[11px] text-zinc-600">treasury {TREASURY_PUBLIC_KEY.slice(0, 4)}…{TREASURY_PUBLIC_KEY.slice(-4)}</p>
         </div>
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-slate-500">{t.footer.product}</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">{t.footer.product}</p>
           <ul className="mt-3 space-y-2 text-sm">
             {links.map(([href, label, ext]) => (
               <li key={href}>
                 {ext ? (
-                  <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white">
+                  <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-white">
                     <Github className="h-4 w-4" aria-hidden /> {label}
                   </a>
                 ) : (
-                  <Link href={href} className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white">
+                  <Link href={href} className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-white">
                     {href.includes("judge") ? <Zap className="h-4 w-4" aria-hidden /> : <MapIcon className="h-4 w-4" aria-hidden />} {label}
                   </Link>
                 )}
@@ -1023,7 +1045,7 @@ function Footer() {
           </ul>
         </div>
       </div>
-      <div className="border-t border-white/5 py-4 text-center font-mono text-[11px] text-slate-600">
+      <div className="border-t border-white/5 py-4 text-center font-mono text-[11px] text-zinc-600">
         © 2026 EcoPulse · Solana Devnet
       </div>
     </footer>

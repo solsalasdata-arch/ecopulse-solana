@@ -137,6 +137,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
       <div className="h-full overflow-y-auto">
         <SectionHeader title="Reporte enviado" subtitle="Evidencia registrada en la red EcoPulse" />
         <div className="space-y-3 p-4">
+          <Stepper hashing={false} hasPhoto step="done" anchored={!!r.signature} />
           <StepRow done label="Hash SHA-256 calculado en el dispositivo" detail={r.sha256} mono />
           <StepRow done label="Reporte guardado" detail={`${r.id} · ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}`} mono />
           <StepRow
@@ -152,7 +153,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
             detail={r.signature ?? result.anchorError}
             mono={!!r.signature}
           />
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
+          <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-3">
             <TrustScore score={r.trustScore} />
             {r.verificationSummary && (
               <p className="mt-2 flex gap-2 text-xs text-slate-300">
@@ -177,7 +178,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
             <button type="button" onClick={() => onDone(r.id)} className="rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950">
               Ver en el mapa
             </button>
-            <button type="button" onClick={reset} className="rounded-xl border border-slate-700 px-4 py-3 text-sm font-semibold">
+            <button type="button" onClick={reset} className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-semibold">
               Nuevo reporte
             </button>
           </div>
@@ -192,12 +193,12 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
         title="Reportar evento"
         subtitle="Foto + GPS + hash, anclado en Solana"
         right={
-          <span className="rounded-full border border-slate-700 px-2 py-1 font-mono text-[11px] text-slate-400">
+          <span className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 font-mono text-[11px] text-zinc-400">
             {address ? `${mode === "demo" ? "demo " : ""}${shortAddress(address)}` : "sin wallet"}
           </span>
         }
       />
-      <div className="space-y-5 p-4 pb-8">
+      <div className="mx-2 mt-3 space-y-5 rounded-t-3xl border border-b-0 border-white/[0.08] bg-white/[0.02] p-4 pb-8 shadow-[0_-20px_60px_rgba(0,0,0,0.35)]">
         {/* 1. Photo */}
         <section>
           <Label n={1} text="Evidencia fotográfica" />
@@ -212,7 +213,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
           />
           <label
             htmlFor="photo-input"
-            className="relative flex aspect-video w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-slate-700 bg-slate-900/60 text-slate-400 transition hover:border-emerald-400/60"
+            className="relative flex aspect-video w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-white/10 bg-white/[0.03] text-zinc-400 transition hover:border-emerald-400/60"
           >
             {photo ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -228,8 +229,8 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
             )}
           </label>
           {photo && (
-            <p className="mt-2 break-all rounded-lg bg-slate-900 px-3 py-2 font-mono text-[11px] text-emerald-300">
-              <span className="text-slate-500">SHA-256 </span>
+            <p className="mt-2 break-all rounded-lg border border-white/[0.06] bg-black/40 px-3 py-2 font-mono text-[11px] text-emerald-300">
+              <span className="text-zinc-500">SHA-256 </span>
               {photo.sha256}
             </p>
           )}
@@ -238,19 +239,19 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
         {/* 2. Location */}
         <section>
           <Label n={2} text="Ubicación" />
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/60 px-3 py-2.5 text-sm">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md px-3 py-2.5 text-sm">
             <div className="min-w-0">
               {geo ? (
                 <>
                   <p className="font-mono text-slate-100">
                     {geo.lat.toFixed(5)}, {geo.lng.toFixed(5)}
                   </p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-zinc-400">
                     {geo.source === "gps" ? `GPS ±${Math.round(geo.accuracy ?? 0)} m` : "Selección manual en mapa"}
                   </p>
                 </>
               ) : geoStatus === "locating" ? (
-                <p className="flex items-center gap-2 text-slate-400">
+                <p className="flex items-center gap-2 text-zinc-400">
                   <Spinner /> Obteniendo GPS…
                 </p>
               ) : (
@@ -258,10 +259,10 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
               )}
             </div>
             <div className="flex shrink-0 gap-1.5">
-              <button type="button" onClick={locate} className="flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs">
+              <button type="button" onClick={locate} className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs">
                 <LocateFixed className="h-3.5 w-3.5" aria-hidden /> GPS
               </button>
-              <button type="button" onClick={() => setShowPicker((v) => !v)} className="flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs">
+              <button type="button" onClick={() => setShowPicker((v) => !v)} className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs">
                 <MapIcon className="h-3.5 w-3.5" aria-hidden /> {showPicker ? "Ocultar" : "Mapa"}
               </button>
             </div>
@@ -269,7 +270,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
           {showPicker && (
             <div className="mt-2">
               <LocationPicker value={geo} onPick={(lat, lng) => setGeo({ lat, lng, accuracy: null, source: "manual" })} />
-              <p className="mt-1 text-[11px] text-slate-500">Tocá el mapa para fijar el punto del evento.</p>
+              <p className="mt-1 text-[11px] text-zinc-500">Tocá el mapa para fijar el punto del evento.</p>
             </div>
           )}
         </section>
@@ -288,7 +289,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
                   onClick={() => setCategory(c)}
                   aria-pressed={on}
                   className={`flex items-center gap-2 rounded-xl border px-3 py-3 text-left text-sm font-semibold transition ${
-                    on ? `${m.bg} ${m.text} border-current` : "border-slate-800 bg-slate-900/60 text-slate-300"
+                    on ? `${m.bg} ${m.text} border-current` : "border-white/[0.08] bg-white/[0.03] backdrop-blur-md text-slate-300"
                   }`}
                 >
                   <m.icon className="h-5 w-5 shrink-0" aria-hidden />
@@ -302,14 +303,14 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
         {/* 4. Severity */}
         <section>
           <Label n={4} text="Severidad" />
-          <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-slate-800 bg-slate-900/60 p-1">
+          <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-1">
             {SEVERITY_KEYS.map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => setSeverity(s)}
                 aria-pressed={severity === s}
-                className={`rounded-lg py-2 text-xs font-bold transition ${severity === s ? `ring-1 ${SEVERITIES[s].badge}` : "text-slate-400"}`}
+                className={`rounded-lg py-2 text-xs font-bold transition ${severity === s ? `ring-1 ${SEVERITIES[s].badge}` : "text-zinc-400"}`}
               >
                 {SEVERITIES[s].label}
               </button>
@@ -325,15 +326,17 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
             onChange={(e) => setDescription(e.target.value.slice(0, 280))}
             rows={3}
             placeholder="Ej: columna de humo en la ladera, viento fuerte hacia el pueblo…"
-            className="w-full resize-none rounded-xl border border-slate-800 bg-slate-900/60 px-3 py-2.5 text-sm placeholder:text-slate-600 focus:border-emerald-400/60 focus:outline-none"
+            className="w-full resize-none rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md px-3 py-2.5 text-sm placeholder:text-slate-600 focus:border-emerald-400/60 focus:outline-none"
           />
-          <p className="text-right text-[11px] text-slate-500">{description.length}/280</p>
+          <p className="text-right text-[11px] text-zinc-500">{description.length}/280</p>
         </section>
+
+        <Stepper hashing={hashing} hasPhoto={!!photo} step={step} />
 
         <button
           type="submit"
           disabled={!ready}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-emerald-500 px-4 py-4 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/30 transition active:scale-[0.98] disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:shadow-none"
+          className="btn-glow flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-emerald-500 px-4 py-4 text-base font-bold text-slate-950 disabled:from-slate-800 disabled:to-slate-800 disabled:text-zinc-500 disabled:shadow-none"
         >
           {step === "saving" && (
             <>
@@ -347,7 +350,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
           )}
           {step === "idle" && (address ? "Enviar y anclar en Solana" : "Activar Demo Wallet y enviar")}
         </button>
-        <p className="text-center text-[11px] text-slate-500">
+        <p className="text-center text-[11px] text-zinc-500">
           {treasury?.funded === false
             ? selfAnchor
               ? "Treasury sin fondos: tu wallet firma el memo on-chain y paga solo la comisión (~0.000005 SOL)."
@@ -361,7 +364,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
 
 function Label({ n, text }: { n: number; text: string }) {
   return (
-    <h2 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+    <h2 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
       <span className="grid h-5 w-5 place-items-center rounded-full bg-slate-800 text-[10px] text-emerald-300">{n}</span>
       {text}
     </h2>
@@ -370,14 +373,44 @@ function Label({ n, text }: { n: number; text: string }) {
 
 function StepRow({ done, error, label, detail, mono }: { done: boolean; error?: string; label: string; detail?: string | null; mono?: boolean }) {
   return (
-    <div className="flex gap-3 rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+    <div className="flex gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-3">
       <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${done ? "bg-emerald-400 text-slate-950" : error ? "bg-rose-500 text-white" : "bg-slate-700"}`}>
         {done ? <Check className="h-3.5 w-3.5" aria-hidden /> : error ? <AlertTriangle className="h-3.5 w-3.5" aria-hidden /> : <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
       </span>
       <div className="min-w-0">
         <p className="text-sm font-semibold">{label}</p>
-        {detail && <p className={`break-all text-[11px] ${mono ? "font-mono" : ""} ${error && !done ? "text-rose-300" : "text-slate-400"}`}>{detail}</p>}
+        {detail && <p className={`break-all text-[11px] ${mono ? "font-mono" : ""} ${error && !done ? "text-rose-300" : "text-zinc-400"}`}>{detail}</p>}
       </div>
     </div>
+  );
+}
+
+const STEPS = ["Hashing", "Verifying", "Anchoring on Solana"] as const;
+
+function Stepper({ hashing, hasPhoto, step, anchored = false }: { hashing: boolean; hasPhoto: boolean; step: string; anchored?: boolean }) {
+  const state = (i: number): "done" | "active" | "todo" => {
+    if (i === 0) return hashing ? "active" : hasPhoto ? "done" : "todo";
+    if (i === 1) return step === "saving" ? "active" : step === "anchoring" || step === "done" ? "done" : "todo";
+    return step === "anchoring" ? "active" : step === "done" && anchored ? "done" : "todo";
+  };
+  return (
+    <ol className="flex items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-2 backdrop-blur-md" aria-label="Progreso">
+      {STEPS.map((label, i) => {
+        const s = state(i);
+        return (
+          <li key={label} className="flex min-w-0 flex-1 items-center gap-1.5">
+            <span
+              className={`grid h-6 w-6 shrink-0 place-items-center rounded-full font-mono text-[10px] font-bold transition-all duration-500 ${
+                s === "done" ? "bg-emerald-400 text-slate-950 shadow-[0_0_12px_rgba(16,185,129,0.5)]" : s === "active" ? "bg-cyan-400/15 text-cyan-300 ring-1 ring-cyan-400/60" : "bg-white/[0.06] text-zinc-500"
+              }`}
+            >
+              {s === "done" ? <Check className="h-3.5 w-3.5" aria-hidden /> : s === "active" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : i + 1}
+            </span>
+            <span className={`truncate text-[11px] font-semibold ${s === "todo" ? "text-zinc-500" : s === "active" ? "text-cyan-200" : "text-white"}`}>{label}</span>
+            {i < STEPS.length - 1 && <span className={`h-px min-w-2 flex-1 transition-colors duration-500 ${s === "done" ? "bg-emerald-400/60" : "bg-white/10"}`} />}
+          </li>
+        );
+      })}
+    </ol>
   );
 }

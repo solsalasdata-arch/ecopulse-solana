@@ -65,9 +65,9 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
   };
 
   return (
-    <div className="absolute inset-x-0 bottom-0 z-[900] max-h-[78%] animate-sheet-up overflow-y-auto rounded-t-3xl border-t border-slate-700/80 bg-slate-950/97 shadow-[0_-20px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl">
-      <div className="sticky top-0 z-10 flex justify-center bg-gradient-to-b from-slate-950 to-transparent pb-2 pt-2">
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="h-1.5 w-12 rounded-full bg-slate-600" />
+    <div className="absolute inset-x-0 bottom-0 z-[900] max-h-[78%] animate-sheet-up overflow-y-auto rounded-t-3xl border-t border-white/10 bg-[#070a0f]/95 shadow-[0_-20px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl">
+      <div className="sticky top-0 z-10 flex justify-center bg-gradient-to-b from-[#070a0f] to-transparent pb-2 pt-2">
+        <button type="button" onClick={onClose} aria-label="Cerrar" className="h-1.5 w-12 rounded-full bg-white/20" />
       </div>
       <div className="px-4 pb-5">
         {r.imageUrl && (
@@ -82,7 +82,7 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
           )}
         </div>
         <h2 className="mt-2 text-lg font-bold leading-snug">{r.title}</h2>
-        <p className="flex items-center gap-1 text-xs text-slate-400">
+        <p className="flex items-center gap-1 text-xs text-zinc-400">
           <MapPin className="h-3 w-3 shrink-0" aria-hidden /> {r.locationName} · {timeAgo(r.createdAt)}
         </p>
         <p className="mt-2 text-sm text-slate-300">{r.description}</p>
@@ -90,17 +90,17 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
         {r.metrics.length > 0 && (
           <dl className="mt-3 grid grid-cols-2 gap-2">
             {r.metrics.map((m) => (
-              <div key={m.label} className="rounded-xl border border-slate-800 bg-slate-900/60 px-3 py-2">
-                <dt className="text-[10px] uppercase tracking-wider text-slate-500">{m.label}</dt>
+              <div key={m.label} className="rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md px-3 py-2">
+                <dt className="text-[10px] uppercase tracking-wider text-zinc-500">{m.label}</dt>
                 <dd className="font-mono text-sm font-semibold text-slate-100">{m.value}</dd>
               </div>
             ))}
           </dl>
         )}
 
-        <div className="mt-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-3">
+        <div className="mt-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-3">
           <TrustScore score={r.trustScore} />
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-zinc-400">
             {r.confirmations} confirmaciones · SHA-256 <span className="font-mono text-slate-300">{r.sha256.slice(0, 10)}…</span>
           </p>
           {r.verificationSummary && (
@@ -123,7 +123,7 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
             type="button"
             onClick={onConfirm}
             disabled={confirming || alreadyConfirmed || isOwn}
-            className="flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950 transition active:scale-[0.98] disabled:bg-slate-800 disabled:text-slate-400"
+            className="flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950 transition active:scale-[0.98] disabled:bg-slate-800 disabled:text-zinc-400"
           >
             {confirming ? <Spinner /> : alreadyConfirmed ? <BadgeCheck className="h-4 w-4" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
             {alreadyConfirmed ? "Ya confirmaste" : isOwn ? "Tu reporte" : "Confirmar evento"}
@@ -166,9 +166,9 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
             </button>
           )}
           {r.walletAddress && (
-            <p className="mt-2 text-center text-[11px] text-slate-500">
+            <p className="mt-2 text-center text-[11px] text-zinc-500">
               Reportero{" "}
-              <a className="font-mono text-slate-400 underline" href={explorerAddressUrl(r.walletAddress)} target="_blank" rel="noreferrer">
+              <a className="font-mono text-zinc-400 underline" href={explorerAddressUrl(r.walletAddress)} target="_blank" rel="noreferrer">
                 {shortAddress(r.walletAddress)}
               </a>
             </p>

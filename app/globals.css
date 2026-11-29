@@ -9,7 +9,7 @@
 html,
 body {
   height: 100%;
-  background: #020617;
+  background: #05070a;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -55,15 +55,18 @@ body {
   inset: 0;
   border-radius: 9999px;
   background: var(--c);
-  animation: pulse-ring 1.8s ease-out infinite;
+  animation: pulse-ring var(--pd, 1.8s) cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
   z-index: -1;
+}
+.eco-pin .pulse.late {
+  animation-delay: calc(var(--pd, 1.8s) / 2);
 }
 .eco-pin.selected .pin {
   box-shadow: 0 0 0 3px #f8fafc, 0 0 24px var(--c);
 }
 
 @keyframes pulse-ring {
-  0% { transform: scale(0.8); opacity: 0.8; }
+  0% { transform: scale(0.8); opacity: var(--po, 0.8); }
   100% { transform: scale(2.4); opacity: 0; }
 }
 
@@ -88,8 +91,8 @@ body {
 }
 
 .landing-grid {
-  background-image: linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-image: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
   background-size: 48px 48px;
   mask-image: radial-gradient(ellipse at 50% 30%, black 20%, transparent 75%);
 }
@@ -159,4 +162,46 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .cube, .landing-gradient-text, .animate-marquee { animation: none; }
+}
+
+.bg-app {
+  background-color: #05070a;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.glass {
+  background: rgba(255, 255, 255, 0.03);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.35s, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.glass:hover {
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+.glass-dark {
+  background: rgba(5, 7, 10, 0.72);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.btn-glow {
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s;
+}
+.btn-glow:hover {
+  box-shadow: 0 0 32px rgba(16, 185, 129, 0.45);
+}
+.btn-glow:active {
+  transform: scale(0.97);
+}
+
+.text-title {
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 55%, #a1a1aa 120%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }

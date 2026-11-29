@@ -31,14 +31,14 @@ export function TrustScore({ score, compact = false }: { score: number; compact?
     return (
       <span className={`font-mono text-xs font-bold ${t.text}`} title="Trust Score">
         {score}
-        <span className="text-slate-500">/100</span>
+        <span className="text-zinc-500">/100</span>
       </span>
     );
   }
   return (
     <div>
       <div className="flex items-baseline justify-between">
-        <span className="text-xs uppercase tracking-wider text-slate-400">Trust Score</span>
+        <span className="text-xs uppercase tracking-wider text-zinc-400">Trust Score</span>
         <span className={`text-xs font-medium ${t.text}`}>{t.label}</span>
       </div>
       <div className="mt-1 flex items-center gap-3">
@@ -57,10 +57,10 @@ export function Spinner({ className = "h-4 w-4" }: { className?: string }) {
 
 export function SectionHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: React.ReactNode }) {
   return (
-    <header className="pt-safe sticky top-0 z-10 flex items-end justify-between gap-3 border-b border-slate-800/80 bg-slate-950/90 px-4 pb-3 backdrop-blur">
+    <header className="pt-safe sticky top-0 z-10 flex items-end justify-between gap-3 border-b border-white/[0.06] bg-[#05070a]/75 px-4 pb-3 backdrop-blur-xl">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">{title}</h1>
-        {subtitle && <p className="text-xs text-slate-400">{subtitle}</p>}
+        <h1 className="font-display text-xl font-bold tracking-tight text-white">{title}</h1>
+        {subtitle && <p className="text-xs text-zinc-400">{subtitle}</p>}
       </div>
       {right}
     </header>

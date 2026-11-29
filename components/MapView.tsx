@@ -11,6 +11,8 @@ import { BASEMAPS, type BasemapKey } from "@/lib/tiles";
 import type { EcoReport } from "@/lib/types";
 
 const SIZE = { low: 26, medium: 30, high: 34, critical: 38 } as const;
+/** Pulse speed and intensity grow with severity. */
+const PULSE = { low: { d: "3.2s", o: 0.3 }, medium: { d: "2.4s", o: 0.5 }, high: { d: "1.6s", o: 0.7 }, critical: { d: "1.1s", o: 0.9 } } as const;
 
 const svgCache = new Map<string, string>();
 export function iconSvg(Icon: LucideIcon, size: number, color = "currentColor") {
@@ -26,12 +28,12 @@ export function iconSvg(Icon: LucideIcon, size: number, color = "currentColor") 
 function pinIcon(r: EcoReport, selected: boolean) {
   const c = CATEGORIES[r.category];
   const s = SIZE[r.severity];
-  const pulse = r.severity === "high" || r.severity === "critical";
+  const p = PULSE[r.severity];
   return L.divIcon({
     className: `eco-pin${selected ? " selected" : ""}`,
     iconSize: [s, s],
     iconAnchor: [s / 2, s / 2],
-    html: `<div class="pin" style="--c:${c.color};width:${s}px;height:${s}px;background:${c.color}33">${pulse ? '<span class="pulse"></span>' : ""}${iconSvg(c.icon, Math.round(s * 0.5), c.color)}</div>`,
+    html: `<div class="pin" style="--c:${c.color};--pd:${p.d};--po:${p.o};width:${s}px;height:${s}px;background:${c.color}33"><span class="pulse"></span>${r.severity === "critical" ? '<span class="pulse late"></span>' : ""}${iconSvg(c.icon, Math.round(s * 0.5), c.color)}</div>`,
   });
 }
 

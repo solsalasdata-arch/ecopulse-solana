@@ -18,7 +18,7 @@ export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => v
       type="button"
       onClick={() => onChange(key)}
       aria-current={tab === key ? "page" : undefined}
-      className={`relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition ${tab === key ? "text-emerald-400" : "text-slate-400 hover:text-slate-200"}`}
+      className={`relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition ${tab === key ? "text-emerald-400" : "text-zinc-400 hover:text-slate-200"}`}
     >
       <Icon className="h-6 w-6" strokeWidth={1.8} aria-hidden />
       {label}
@@ -32,7 +32,7 @@ export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => v
   };
 
   return (
-    <nav className="pb-safe relative z-[1000] flex items-end border-t border-slate-800 bg-slate-950/95 px-2 backdrop-blur">
+    <nav className="relative z-[1000] mx-3 mb-[max(env(safe-area-inset-bottom),0.6rem)] flex items-end rounded-[1.6rem] px-2 shadow-[0_12px_40px_rgba(0,0,0,0.55)] glass-dark">
       {item("map", "Mapa")}
       <div className="flex flex-1 justify-center">
         <button
@@ -42,7 +42,7 @@ export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => v
           aria-label="Reportar evento"
           className={`-mt-7 flex flex-col items-center gap-1 text-[11px] font-semibold ${tab === "report" ? "text-emerald-300" : "text-slate-200"}`}
         >
-          <span className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-slate-950 shadow-lg shadow-emerald-500/40 ring-4 ring-slate-950 transition active:scale-95">
+          <span className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-slate-950 btn-glow ring-4 ring-[#05070a]">
             <Camera className="h-8 w-8" strokeWidth={2.2} aria-hidden />
           </span>
           Reportar
