@@ -110,7 +110,7 @@ body {
 }
 
 .cube {
-  --s: 64px;
+  --s: 50px;
   position: relative;
   width: var(--s);
   height: var(--s);
@@ -126,7 +126,7 @@ body {
   border: 1px solid rgba(52, 211, 153, 0.5);
   background: rgba(16, 185, 129, 0.12);
   box-shadow: inset 0 0 20px rgba(52, 211, 153, 0.25);
-  font-size: 11px;
+  font-size: 9px;
   font-weight: 600;
   color: #a7f3d0;
 }
@@ -137,6 +137,16 @@ body {
 .cube-left { transform: rotateY(-90deg) translateZ(calc(var(--s) / 2)); }
 .cube-top { transform: rotateX(90deg) translateZ(calc(var(--s) / 2)); }
 .cube-bottom { transform: rotateX(-90deg) translateZ(calc(var(--s) / 2)); }
+
+@media (min-width: 640px) {
+  .cube {
+    --s: 72px;
+  }
+
+  .cube-face {
+    font-size: 11px;
+  }
+}
 
 @keyframes cube-spin {
   from { transform: rotateX(-22deg) rotateY(0deg); }

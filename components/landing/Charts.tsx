@@ -1,13 +1,15 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { CATEGORIES, CATEGORY_KEYS, SEVERITIES, SEVERITY_KEYS } from "@/lib/categories";
+import { CATEGORIES, CATEGORY_KEYS, SEVERITY_KEYS } from "@/lib/categories";
 import type { EcoReport, Severity } from "@/lib/types";
+import { useLang } from "./i18n";
 
 const SEVERITY_HEX: Record<Severity, string> = { low: "#34d399", medium: "#fbbf24", high: "#f97316", critical: "#f43f5e" };
 const view = { once: true, margin: "-40px" } as const;
 
 export function CategoryDonut({ reports }: { reports: EcoReport[] }) {
+  const { t } = useLang();
   const total = Math.max(1, reports.length);
   const C = 2 * Math.PI * 40;
   let acc = 0;
@@ -37,17 +39,19 @@ export function CategoryDonut({ reports }: { reports: EcoReport[] }) {
             whileInView={{ strokeDasharray: `${Math.max(0, s.len - 1.5)} ${C}` }}
             viewport={view}
             transition={{ duration: 1, delay: 0.2 + i * 0.2, ease: "easeOut" }}
-          />
+          >
+            <title>{t.data.catTip(s.n, t.catShort[s.k])}</title>
+          </motion.circle>
         ))}
       </svg>
       <ul className="space-y-2 text-sm">
         {segs.map((s) => {
           const Icon = CATEGORIES[s.k].icon;
           return (
-            <li key={s.k} className="flex items-center gap-2">
+            <li key={s.k} className="flex items-center gap-2" title={t.data.catTip(s.n, t.cat[s.k])}>
               <Icon className="h-4 w-4" style={{ color: CATEGORIES[s.k].color }} aria-hidden />
-              <span className="text-slate-300">{CATEGORIES[s.k].short}</span>
-              <span className="ml-auto pl-3 font-semibold tabular-nums text-white">{s.n}</span>
+              <span className="text-slate-300">{t.catShort[s.k]}</span>
+              <span className="ml-auto pl-3 font-mono font-semibold tabular-nums text-white">{s.n}</span>
             </li>
           );
         })}
@@ -57,13 +61,14 @@ export function CategoryDonut({ reports }: { reports: EcoReport[] }) {
 }
 
 export function SeverityBars({ reports }: { reports: EcoReport[] }) {
+  const { t } = useLang();
   const counts = SEVERITY_KEYS.map((k) => ({ k, n: reports.filter((r) => r.severity === k).length }));
   const max = Math.max(1, ...counts.map((c) => c.n));
   return (
     <div className="flex h-40 items-end gap-4">
       {counts.map((c, i) => (
-        <div key={c.k} className="flex flex-1 flex-col items-center gap-2">
-          <span className="text-sm font-semibold tabular-nums text-white">{c.n}</span>
+        <div key={c.k} className="flex flex-1 flex-col items-center gap-2" title={t.data.sevTip(c.n, t.sev[c.k])}>
+          <span className="font-mono text-sm font-semibold tabular-nums text-white">{c.n}</span>
           <div className="relative flex h-28 w-full items-end overflow-hidden rounded-xl bg-slate-800/50">
             <motion.div
               className="w-full rounded-xl"
@@ -74,7 +79,7 @@ export function SeverityBars({ reports }: { reports: EcoReport[] }) {
               transition={{ duration: 0.9, delay: 0.15 * i, ease: [0.2, 0.8, 0.2, 1] }}
             />
           </div>
-          <span className="text-[11px] uppercase tracking-wide text-slate-400">{SEVERITIES[c.k].label}</span>
+          <span className="text-[11px] uppercase tracking-wide text-slate-400">{t.sev[c.k]}</span>
         </div>
       ))}
     </div>
@@ -82,9 +87,10 @@ export function SeverityBars({ reports }: { reports: EcoReport[] }) {
 }
 
 export function TrustGauge({ value }: { value: number }) {
+  const { t } = useLang();
   const C = Math.PI * 40;
   return (
-    <div className="relative mx-auto w-48">
+    <div className="relative mx-auto w-48" title={`${t.data.gauge}: ${Math.round(value)}/100`}>
       <svg viewBox="0 0 100 56" className="w-full">
         <defs>
           <linearGradient id="trust" x1="0" x2="1">
@@ -108,14 +114,15 @@ export function TrustGauge({ value }: { value: number }) {
         />
       </svg>
       <div className="absolute inset-x-0 bottom-0 text-center">
-        <p className="text-4xl font-bold tabular-nums text-white">{Math.round(value)}</p>
-        <p className="text-xs text-slate-400">Trust Score promedio</p>
+        <p className="font-mono text-4xl font-bold tabular-nums text-white">{Math.round(value)}</p>
+        <p className="text-xs text-slate-400">{t.data.gauge}</p>
       </div>
     </div>
   );
 }
 
 export function ActivityArea({ reports }: { reports: EcoReport[] }) {
+  const { t } = useLang();
   const BINS = 12;
   const now = Date.now();
   const times = reports.map((r) => new Date(r.createdAt).getTime()).filter(Number.isFinite);
@@ -130,6 +137,7 @@ export function ActivityArea({ reports }: { reports: EcoReport[] }) {
 
   return (
     <svg viewBox="0 0 100 50" preserveAspectRatio="none" className="h-36 w-full">
+      <title>{t.data.areaTip(reports.length)}</title>
       <defs>
         <linearGradient id="area" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0%" stopColor="#34d399" stopOpacity="0.45" />

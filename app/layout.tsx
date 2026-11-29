@@ -1,10 +1,16 @@
 import type { Metadata, Viewport } from "next";
+import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { RegisterSW } from "@/components/RegisterSW";
 
+const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+const display = Space_Grotesk({ subsets: ["latin"], variable: "--font-display", display: "swap" });
+const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
+
 export const metadata: Metadata = {
-  title: "EcoPulse — Red ciudadana de alertas ambientales",
-  description: "PWA DePIN ambiental: reportá incendios, heladas, sequías e inundaciones con evidencia anclada en Solana Devnet.",
+  title: "EcoPulse — Citizen DePIN for verified climate alerts on Solana",
+  description:
+    "Citizen DePIN: neighbors report wildfires, frosts, droughts and floods with AI-verified photo evidence anchored on Solana Devnet. Red ciudadana de alertas ambientales verificadas.",
   manifest: "/manifest.json",
   applicationName: "EcoPulse",
   appleWebApp: { capable: true, title: "EcoPulse", statusBarStyle: "black-translucent" },
@@ -27,7 +33,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-AR">
+    <html lang="es-AR" className={`${sans.variable} ${display.variable} ${mono.variable}`}>
       <body className="bg-slate-950 font-sans text-slate-100 antialiased">
         {children}
         <RegisterSW />
