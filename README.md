@@ -3,6 +3,8 @@
 PWA mobile-first para reportar y verificar eventos ambientales (incendios, heladas, sequías, inundaciones) en el Noroeste Argentino, los Andes y LatAm. Cada reporte lleva foto, GPS y hash SHA-256 calculado en el dispositivo; se verifica contra fuentes públicas con **Firecrawl**, se ancla en **Solana Devnet** con un SPL Memo y recompensa al reportero con **0.005 SOL**. El briefing de zona se escucha con voz IA de **ElevenLabs**.
 
 > Proyecto para el **Dev3pack Global Hackathon**.
+>
+> **Demo pública:** https://ecopulse-solana.vercel.app (abrila en el celular y tocá "Judge Mode").
 
 ## Funcionalidades
 
