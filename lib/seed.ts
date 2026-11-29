@@ -1,11 +1,16 @@
 import type { EcoReport } from "./types";
 
-const SHA = {
-  fire: "772e3c5068f9a732f1c80c695193a1dd88a148238d23339f41517217fe114041",
-  frost: "a60cba070ab880994b48ae951f400b6a527de6ae41de64d3592597cfb17816d6",
-  drought: "8a967027d5d016638ff1db9ce72b22b4eb20fd444ab093635bcd83cc527b1d09",
-  flood: "ce6bdfa80a53565f9b93006d3464bb16a56853c9e4b3ff83e336900ab2b3a224",
-} as const;
+/** Wikimedia Commons photos (credits in README); sha256 = SHA-256 of the served file bytes. */
+const PHOTOS: Record<string, { file: string; sha256: string }> = {
+  "000000000001": { file: "report-1.jpg", sha256: "e89786d05faf7f4f3d90c3300ca725921f54cdde00eba48e80a56b3b099bfc2c" },
+  "000000000002": { file: "report-2.jpg", sha256: "316b3cc2a10f318af7d40e31573a37463a8ad40fd7e2976540872dfee5ff60cd" },
+  "000000000003": { file: "report-3.jpg", sha256: "a5f21e59897a0207d2b46837ded4568d445114d8e50c5bfdb81f22a8bd34c903" },
+  "000000000004": { file: "report-4.jpg", sha256: "16bcca7b60f78326fa5152446496dff0aae94e9039fca63ffbd64282c0b509d8" },
+  "000000000005": { file: "report-5.jpg", sha256: "b27da612b170f2283c10f1749893e8ecb6e12ee29e1f1ddb127c30c2d3b7fe6a" },
+  "000000000006": { file: "report-6.jpg", sha256: "c997abfc5c5eab18426525ccec7028bf376e7adb03b0e90c971934a5e7a39f89" },
+  "000000000007": { file: "report-7.jpg", sha256: "b511bd7e27465945a2222d7645f99310f7836750f87d526fd30b1a3c599c1411" },
+  "000000000008": { file: "report-8.jpg", sha256: "1153528f28773b65476c8b9a69e0b6ad5371bb222b3c510f4663177298164577" },
+};
 
 function hoursAgo(h: number) {
   return new Date(Date.now() - h * 3_600_000).toISOString();
@@ -189,8 +194,8 @@ export const isSeedId = (id: string) => id.startsWith(SEED_ID_PREFIX);
 export function buildSeedReports(): EcoReport[] {
   return defs.map(({ hours, ...d }) => ({
     ...d,
-    imageUrl: `/seed/${d.category}.svg`,
-    sha256: SHA[d.category],
+    imageUrl: `/seed/photos/${PHOTOS[d.id.slice(-12)].file}`,
+    sha256: PHOTOS[d.id.slice(-12)].sha256,
     walletAddress: null,
     verificationSummary: OFFICIAL[d.category].summary,
     verificationSource: OFFICIAL[d.category].url,

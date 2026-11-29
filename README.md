@@ -61,6 +61,21 @@ Documentadas en [`.env.example`](.env.example): `SOLANA_TREASURY_SECRET_KEY`, `S
 2. Cargá las variables de entorno (Project → Settings → Environment Variables).
 3. Deploy. La PWA (manifest + service worker) queda instalable desde el celular.
 
+## Créditos de fotos
+
+Las fotos de los 8 reportes de ejemplo son de Wikimedia Commons, redimensionadas a 1280 px. Cada una tiene su propio SHA-256, calculado sobre el archivo publicado en `public/seed/photos/` y en el bucket `report-photos/seed/`.
+
+| Reporte | Foto | Autor | Licencia |
+|---|---|---|---|
+| PN Calilegua | [Incendio en Parque Nacional Calilegua (Jujuy)](https://commons.wikimedia.org/wiki/File:Incendio_en_Parque_Nacional_Calilegua_(Jujuy).jpg) | Andrés Octavio Arias | CC BY-SA 4.0 |
+| Volcán | [Alud de lodo](https://commons.wikimedia.org/wiki/File:Alud_de_lodo.jpg) | Fabiaguilar | CC BY-SA 4.0 |
+| Abra Pampa | [Helada](https://commons.wikimedia.org/wiki/File:Helada.jpg) | RutsíAndante | CC BY-SA 4.0 |
+| Laguna de Pozuelos | [Monumento Natural Laguna de los Pozuelos, Jujuy, Argentina - panoramio](https://commons.wikimedia.org/wiki/File:Monumento_Natural_Laguna_de_los_Pozuelos,_Jujuy,_Argentina_-_panoramio.jpg) | rodoluca | CC BY-SA 3.0 |
+| Santa Victoria Este | [Cyclist on Flooded Street - Salta - Argentina](https://commons.wikimedia.org/wiki/File:Cyclist_on_Flooded_Street_-_Salta_-_Argentina.jpg) | Adam Jones Adam63 | CC BY-SA 3.0 |
+| San Salvador de Jujuy | [Quema dos](https://commons.wikimedia.org/wiki/File:Quema_dos.jpg) | Danherwi | CC BY-SA 4.0 |
+| Corumbá / Pantanal | [Incêndios Florestais no Pantanal](https://commons.wikimedia.org/wiki/File:Inc%C3%AAndios_Florestais_no_Pantanal.jpg) | Marcella Montenegro | CC BY-SA 4.0 |
+| Puno | [Flora de Chucuito cubiertas de escarcha producto de la helada](https://commons.wikimedia.org/wiki/File:Flora_de_Chucuito_cubiertas_de_escarcha_producto_de_la_helada.jpg) | Lourdes Velarde Capaca | CC BY-SA 4.0 |
+
 ## Licencia
 
 MIT
