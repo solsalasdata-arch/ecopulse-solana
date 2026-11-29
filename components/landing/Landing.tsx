@@ -215,7 +215,7 @@ function Hero({ markers, featured }: { markers: GlobeMarker[]; featured?: EcoRep
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
             </span>
-            <span>
+            <span className="flex flex-wrap gap-y-0.5">
               {t.hero.badge.map((b, i) => (
                 <span key={b} className="whitespace-nowrap">
                   {i > 0 && <span className="px-1.5 text-emerald-400/50">•</span>}
