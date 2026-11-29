@@ -4,7 +4,7 @@ PWA mobile-first para reportar y verificar eventos ambientales (incendios, helad
 
 > Proyecto para el **Dev3pack Global Hackathon**.
 >
-> **Demo pública:** https://ecopulse-solana.vercel.app (abrila en el celular y tocá "Judge Mode").
+> **Demo pública:** https://ecopulse-solana.vercel.app (landing) · https://ecopulse-solana.vercel.app/app?judge=1 (app con Demo Wallet lista).
 
 ## Funcionalidades
 

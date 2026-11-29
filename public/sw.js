@@ -1,5 +1,5 @@
-const CACHE = "ecopulse-v2";
-const SHELL = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/seed/fire.svg", "/seed/frost.svg", "/seed/drought.svg", "/seed/flood.svg"];
+const CACHE = "ecopulse-v3";
+const SHELL = ["/", "/app", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/seed/fire.svg", "/seed/frost.svg", "/seed/drought.svg", "/seed/flood.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -36,10 +36,10 @@ self.addEventListener("fetch", (e) => {
       fetch(req)
         .then((res) => {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put("/", copy));
+          caches.open(CACHE).then((c) => c.put(url.pathname, copy));
           return res;
         })
-        .catch(() => caches.match("/")),
+        .catch(() => caches.match(url.pathname).then((hit) => hit || caches.match("/app"))),
     );
   }
 });

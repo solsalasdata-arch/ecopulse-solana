@@ -18,6 +18,7 @@ const config: Config = {
       animation: {
         "sheet-up": "sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1)",
         "pulse-ring": "pulse-ring 1.8s ease-out infinite",
+        marquee: "marquee 40s linear infinite",
       },
     },
   },
