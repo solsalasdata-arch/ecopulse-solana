@@ -1,0 +1,6 @@
+.env
+.env.local
+.env*.local
+.treasury-devnet.json
+node_modules
+.next
