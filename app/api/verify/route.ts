@@ -30,5 +30,7 @@ export async function POST(req: Request) {
     status: result.status,
     engine: result.engine,
     matches: result.matches,
+    jurisdiction: result.jurisdiction ?? null,
+    discarded: result.discarded ?? [],
   });
 }

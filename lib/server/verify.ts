@@ -1,6 +1,7 @@
 import "server-only";
 import { CATEGORIES } from "../categories";
 import type { Category, ReportStatus, Severity } from "../types";
+import { fold, sourceScope, zoneFor, type ReportZone, type Scope } from "./jurisdiction";
 
 export interface VerifyInput {
   category: Category;
@@ -20,7 +21,10 @@ export interface VerifyResult {
   source: string | null;
   engine: "firecrawl" | "heuristic";
   status: ReportStatus;
-  matches: { title: string; url: string; official: boolean }[];
+  matches: { title: string; url: string; official: boolean; scope: Scope; local: boolean }[];
+  /** Province (or country) the report was matched against, and hosts dropped for belonging to another one. */
+  jurisdiction?: string | null;
+  discarded?: string[];
 }
 
 const FIRECRAWL_URL = "https://api.firecrawl.dev/v1/search";
@@ -40,22 +44,7 @@ const SEARCH_TERMS: Record<Category, string> = {
   flood: "alerta inundación crecida alud",
 };
 
-const OFFICIAL_DOMAINS = [
-  "smn.gob.ar", "argentina.gob.ar", "inta.gob.ar", "ina.gob.ar", "jujuy.gob.ar", "salta.gob.ar",
-  "senamhi.gob.pe", "senamhi.gob.bo", "inpe.br", "cemaden.gov.br", "gov.br", "meteochile.gob.cl", "onemi.gov.cl",
-  "firms.modaps.eosdis.nasa.gov", "nasa.gov", "reliefweb.int", "copernicus.eu", "gdacs.org",
-];
-
-const isOfficial = (url: string) => {
-  try {
-    const host = new URL(url).hostname.replace(/^www\./, "");
-    return OFFICIAL_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`)) || /\.gob\.|\.gov\./.test(host);
-  } catch {
-    return false;
-  }
-};
-
-const SOCIAL = /(^|\.)(facebook|instagram|x|twitter|tiktok|youtube|threads)\.com$/;
+const SOCIAL = /(^|\.)(facebook|instagram|x|twitter|tiktok|youtube|threads)\.com$|(^|\.)bsky\.app$/;
 const isSocial = (url: string) => {
   try {
     return SOCIAL.test(new URL(url).hostname.replace(/^www\./, ""));
@@ -101,7 +90,8 @@ function heuristic(i: VerifyInput) {
   return { score: clamp(score), notes };
 }
 
-const OFFICIAL_SITES = "(site:gob.ar OR site:gov.ar OR site:gob.bo OR site:gob.pe OR site:gob.cl OR site:gov.br OR site:reliefweb.int)";
+/** Official-source hints; Firecrawl takes 8–16 s on site:-OR queries, so jurisdiction is filtered locally instead. */
+const OFFICIAL_HINTS = "gobierno protección civil SMN";
 const NO_SOCIAL = "-site:facebook.com -site:instagram.com -site:tiktok.com -site:x.com -site:youtube.com";
 
 type SearchHit = { url?: string; title?: string; description?: string };
@@ -128,36 +118,72 @@ const hostOf = (u: string) => {
   }
 };
 
-const fold = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const isGov = (host: string) => /\.(gob|gov)\.[a-z]{2}$/.test(host);
 
-/** Runs an official-sites query and a no-social news query in parallel; keeps on-topic hits, official first. */
+type Match = VerifyResult["matches"][number];
+
+/**
+ * Runs an official-sites query and a no-social news query in parallel. Sources from another
+ * province or country are discarded; the rest are ranked provincial > national/global > local media.
+ */
 async function firecrawlSearch(i: VerifyInput, apiKey: string) {
-  const zone = i.locationName && !/^-?\d/.test(i.locationName) ? i.locationName.replace(/\(.*?\)/g, "").trim() : "Argentina";
-  const places = zone.split(/[,·/]/).map((t) => fold(t.trim())).filter((t) => t.length > 2);
+  const zone = zoneFor(i.lat, i.lng, i.locationName);
+  const place = i.locationName && !/^-?\d/.test(i.locationName) ? i.locationName.replace(/\(.*?\)/g, "").trim() : "";
+  const province = zone.province?.name ?? "";
+  const placeLower = fold(place);
+  const query = [place, province && !placeLower.includes(fold(province)) ? province : ""].filter(Boolean).join(" ") || "Argentina";
+  const places = [
+    ...place.split(/[,·/]/).map((t) => fold(t.trim())).filter((t) => t.length > 2),
+    ...(zone.province?.names ?? []),
+  ];
   const signal = AbortSignal.timeout(FIRECRAWL_TIMEOUT_MS);
-  const base = `${SEARCH_TERMS[i.category]} ${zone}`;
+  const base = `${SEARCH_TERMS[i.category]} ${query}`;
   const settled = await Promise.allSettled([
-    firecrawlQuery(`${base} ${OFFICIAL_SITES}`, apiKey, signal),
+    firecrawlQuery(`${base} ${OFFICIAL_HINTS} ${NO_SOCIAL}`, apiKey, signal),
     firecrawlQuery(`${base} ${NO_SOCIAL}`, apiKey, signal),
   ]);
   if (settled.every((r) => r.status === "rejected")) throw (settled[0] as PromiseRejectedResult).reason;
 
   const words = KEYWORDS[i.category].map(fold);
   const seen = new Set<string>();
+  const discarded = new Set<string>();
   const hits = settled
     .flatMap((r) => (r.status === "fulfilled" ? r.value : []))
     .filter((d): d is SearchHit & { url: string } => typeof d.url === "string" && !seen.has(d.url) && !!seen.add(d.url))
-    .filter((d) => !/(^|\.)google\.[a-z.]+$/.test(hostOf(d.url)))
-    .map((d) => ({ title: (d.title || d.url).slice(0, 140), url: d.url, text: fold(`${d.title ?? ""} ${d.description ?? ""} ${d.url}`) }))
+    .map((d) => ({ title: (d.title || d.url).slice(0, 140), url: d.url, host: hostOf(d.url), text: fold(`${d.title ?? ""} ${d.description ?? ""} ${d.url}`) }))
+    .filter((d) => d.host && !/(^|\.)google\.[a-z.]+$/.test(d.host) && !isSocial(d.url))
     .filter((d) => words.some((w) => d.text.includes(w)))
-    .map((d) => ({ title: d.title, url: d.url, official: isOfficial(d.url), local: places.some((p) => d.text.includes(p)), social: isSocial(d.url) }));
+    .flatMap((d) => {
+      const scope = sourceScope(d.host, d.text, zone);
+      if (scope === "foreign") {
+        discarded.add(d.host);
+        return [];
+      }
+      const local = places.some((p) => d.text.includes(p));
+      const official = scope !== "unknown" || (isGov(d.host) && local);
+      if (!official && !local) return [];
+      return [{ title: d.title, url: d.url, official, scope, local }];
+    });
 
-  const rank = (h: (typeof hits)[number]) => Number(h.official) * 4 + Number(h.local) * 2 - Number(h.social) * 3;
-  const relevant = hits.filter((h) => h.local || h.official);
-  return (relevant.length ? relevant : hits.filter((h) => !h.social))
+  const weight: Record<Scope, number> = { provincial: 6, national: 4, global: 4, unknown: 0, foreign: -9 };
+  const rank = (h: (typeof hits)[number]) => weight[h.scope] + Number(h.official) * 2 + Number(h.local) * 2;
+  const matches: Match[] = hits
     .sort((a, b) => rank(b) - rank(a))
     .slice(0, 5)
-    .map(({ title, url, official }) => ({ title, url, official }));
+    .map(({ title, url, official, scope, local }) => ({ title, url, official, scope, local }));
+  return { matches, zone, discarded: [...discarded] };
+}
+
+const SCOPE_LABEL: Record<Scope, string> = {
+  provincial: "oficial provincial",
+  national: "oficial nacional",
+  global: "global",
+  unknown: "oficial",
+  foreign: "",
+};
+
+function zoneLabel(z: ReportZone) {
+  return z.province?.name ?? z.country ?? null;
 }
 
 export async function verifyReport(i: VerifyInput): Promise<VerifyResult> {
@@ -169,36 +195,49 @@ export async function verifyReport(i: VerifyInput): Promise<VerifyResult> {
     engine: "heuristic",
     status: statusFor(base.score),
     matches: [],
+    jurisdiction: zoneLabel(zoneFor(i.lat, i.lng, i.locationName)),
+    discarded: [],
   });
 
   const apiKey = process.env.FIRECRAWL_API_KEY;
   if (!apiKey) return heuristicResult();
 
   try {
-    const matches = await firecrawlSearch(i, apiKey);
-    const official = matches.find((m) => m.official);
-    if (!matches.length) {
-      const score = clamp(base.score - 3);
+    const { matches, zone, discarded } = await firecrawlSearch(i, apiKey);
+    const jurisdiction = zoneLabel(zone);
+    const dropped = discarded.length ? ` Descartadas ${discarded.length} fuente(s) de otra jurisdicción (${discarded.slice(0, 2).join(", ")}).` : "";
+    const best = matches[0];
+    if (!best) {
+      const score = clamp(base.score - 3 - (discarded.length ? 5 : 0));
       return {
         trustScore: score,
-        summary: "Sin coincidencias públicas recientes para la zona; el score se apoya en la evidencia local.",
+        summary: `Sin coincidencias públicas recientes para ${jurisdiction ?? "la zona"}; el score se apoya en la evidencia local.${dropped}`,
         source: null,
         engine: "firecrawl",
         status: statusFor(score),
         matches,
+        jurisdiction,
+        discarded,
       };
     }
-    const score = clamp(base.score + (official ? 22 : 10) + Math.min(matches.length - 1, 3) * 2);
-    const host = (u: string) => new URL(u).hostname.replace(/^www\./, "");
+    const provincial = best.official && best.scope === "provincial";
+    const bonus = provincial ? 22 : best.official ? (best.local ? 18 : 12) : 10;
+    let score = base.score + bonus + Math.min(matches.length - 1, 3) * 2;
+    if (!provincial && discarded.length) score -= 5;
+    if (!provincial) score = Math.min(score, 95);
+    score = clamp(score);
+    const lead = best.official
+      ? `Coincide con fuente ${SCOPE_LABEL[best.scope]}${best.scope === "provincial" && jurisdiction ? ` de ${jurisdiction}` : ""} (${hostOf(best.url)}): ${best.title}`
+      : `Firecrawl halló ${matches.length} fuente(s) recientes de ${CATEGORIES[i.category].short.toLowerCase()} en ${jurisdiction ?? "la zona"}; principal: ${hostOf(best.url)}.`;
     return {
       trustScore: score,
-      summary: official
-        ? `Coincide con fuente oficial (${host(official.url)}): ${official.title}`.slice(0, 220)
-        : `Firecrawl halló ${matches.length} fuente(s) recientes de ${CATEGORIES[i.category].short.toLowerCase()} en la zona; principal: ${host(matches[0].url)}.`,
-      source: (official ?? matches[0]).url,
+      summary: `${lead.slice(0, 220 - dropped.length)}${dropped}`,
+      source: best.url,
       engine: "firecrawl",
       status: statusFor(score),
       matches,
+      jurisdiction,
+      discarded,
     };
   } catch (e) {
     console.warn("[EcoPulse] Firecrawl no disponible, usando heurística:", e instanceof Error ? e.message : e);
