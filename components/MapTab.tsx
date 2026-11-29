@@ -104,7 +104,7 @@ export function MapTab({ focusId, onFocusHandled, active }: { focusId: string | 
         </div>
       </div>
 
-      <div className="absolute right-3 top-[9.5rem] z-[500] flex flex-col overflow-hidden rounded-2xl glass-dark shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+      <div className="absolute right-3 top-[11.25rem] z-[500] flex flex-col overflow-hidden rounded-2xl glass-dark shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
         <span className="flex items-center justify-center border-b border-white/[0.06] py-1 text-zinc-500" title="Capa base">
           <Layers className="h-3.5 w-3.5" aria-hidden />
         </span>
