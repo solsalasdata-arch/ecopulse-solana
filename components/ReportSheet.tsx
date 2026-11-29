@@ -1,10 +1,10 @@
 "use client";
 
+import { reportTitle, timeAgoT, useLang } from "@/components/landing/i18n";
 import { useEffect, useState } from "react";
 import { BadgeCheck, Check, ExternalLink, MapPin, ShieldCheck, Square, Volume2 } from "lucide-react";
 import { reportSpeechText } from "@/lib/briefing";
 import { explorerAddressUrl, MIN_SELF_ANCHOR_SOL, shortAddress } from "@/lib/config";
-import { timeAgo } from "@/lib/format";
 import { useReports } from "@/lib/client/reports";
 import { speak, stopSpeech } from "@/lib/client/speech";
 import { useToast } from "@/lib/client/toast";
@@ -16,6 +16,7 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
   const { address, connectDemo, balance, sendMemo } = useWallet();
   const { confirm, anchor, anchorStates, treasury } = useReports();
   const toast = useToast();
+  const { t, lang } = useLang();
   const [confirming, setConfirming] = useState(false);
   const [playing, setPlaying] = useState(false);
   const anchorState = anchorStates[r.id]?.status;
@@ -36,9 +37,9 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
     setConfirming(true);
     try {
       const updated = await confirm(r.id, wallet);
-      toast(`Evento confirmado · Trust Score ${updated.trustScore}`, "success");
+      toast(t.app.sheet.toastConfirmed(updated.trustScore), "success");
     } catch (e) {
-      toast(e instanceof Error ? e.message : "No se pudo confirmar", "error");
+      toast(e instanceof Error ? e.message : t.app.sheet.confirmFail, "error");
     } finally {
       setConfirming(false);
     }
@@ -52,22 +53,22 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
     }
     setPlaying(true);
     const { engine } = await speak({ text: reportSpeechText(r) }, () => setPlaying(false));
-    if (engine === "none") toast("Tu navegador no soporta audio sintetizado", "error");
+    if (engine === "none") toast(t.app.sheet.noAudio, "error");
   };
 
   const onAnchor = async () => {
     try {
       const updated = await anchor(r.id, selfAnchor ? sendMemo : undefined);
-      toast(updated.rewardLamports ? "Evidencia anclada en Solana Devnet" : "Evidencia anclada con tu wallet", "success", updated.explorerUrl ?? undefined);
+      toast(updated.rewardLamports ? t.app.sheet.anchoredTreasury : t.app.sheet.anchoredSelf, "success", updated.explorerUrl ?? undefined);
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Error al anclar", "error");
+      toast(e instanceof Error ? e.message : t.app.sheet.anchorError, "error");
     }
   };
 
   return (
     <div className="absolute inset-x-0 bottom-0 z-[900] max-h-[78%] animate-sheet-up overflow-y-auto rounded-t-3xl border-t border-white/10 bg-[#070a0f]/95 shadow-[0_-20px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl">
       <div className="sticky top-0 z-10 flex justify-center bg-gradient-to-b from-[#070a0f] to-transparent pb-2 pt-2">
-        <button type="button" onClick={onClose} aria-label="Cerrar" className="h-1.5 w-12 rounded-full bg-white/20" />
+        <button type="button" onClick={onClose} aria-label={t.app.sheet.close} className="h-1.5 w-12 rounded-full bg-white/20" />
       </div>
       <div className="px-4 pb-5">
         {r.imageUrl && (
@@ -78,12 +79,12 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
           <CategoryBadge category={r.category} />
           <SeverityBadge severity={r.severity} />
           {r.source === "citizen" && (
-            <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/40">Ciudadano</span>
+            <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/40">{t.app.sheet.citizen}</span>
           )}
         </div>
-        <h2 className="mt-2 text-lg font-bold leading-snug">{r.title}</h2>
+        <h2 className="mt-2 text-lg font-bold leading-snug">{reportTitle(r, lang, t)}</h2>
         <p className="flex items-center gap-1 text-xs text-zinc-400">
-          <MapPin className="h-3 w-3 shrink-0" aria-hidden /> {r.locationName} · {timeAgo(r.createdAt)}
+          <MapPin className="h-3 w-3 shrink-0" aria-hidden /> {r.locationName} · {timeAgoT(r.createdAt, t)}
         </p>
         <p className="mt-2 text-sm text-slate-300">{r.description}</p>
 
@@ -101,7 +102,7 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
         <div className="mt-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-3">
           <TrustScore score={r.trustScore} />
           <p className="mt-1 text-xs text-zinc-400">
-            {r.confirmations} confirmaciones · SHA-256 <span className="font-mono text-slate-300">{r.sha256.slice(0, 10)}…</span>
+            {r.confirmations} {t.app.sheet.confirmations} · SHA-256 <span className="font-mono text-slate-300">{r.sha256.slice(0, 10)}…</span>
           </p>
           {r.verificationSummary && (
             <div className="mt-2 flex gap-2 rounded-xl bg-slate-950/60 p-2 text-xs text-slate-300">
@@ -110,7 +111,7 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
                 {r.verificationSummary}
                 {r.verificationSource && (
                   <a href={r.verificationSource} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-0.5 text-emerald-300 underline">
-                    fuente <ExternalLink className="h-3 w-3" aria-hidden />
+                    {t.app.sheet.source} <ExternalLink className="h-3 w-3" aria-hidden />
                   </a>
                 )}
               </span>
@@ -126,13 +127,13 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
             className="flex items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950 transition active:scale-[0.98] disabled:bg-slate-800 disabled:text-zinc-400"
           >
             {confirming ? <Spinner /> : alreadyConfirmed ? <BadgeCheck className="h-4 w-4" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
-            {alreadyConfirmed ? "Ya confirmaste" : isOwn ? "Tu reporte" : "Confirmar evento"}
+            {alreadyConfirmed ? t.app.sheet.confirmed : isOwn ? t.app.sheet.own : t.app.sheet.confirm}
           </button>
           <button
             type="button"
             onClick={onAudio}
-            aria-label={playing ? "Detener audio" : "Escuchar alerta"}
-            className={`grid w-14 place-items-center rounded-xl border text-lg transition ${playing ? "border-amber-400 bg-amber-400/15 text-amber-300" : "border-slate-700 bg-slate-900 text-slate-200"}`}
+            aria-label={playing ? t.app.sheet.stopAudio : t.app.sheet.listen}
+            className={`grid w-14 place-items-center rounded-xl border text-lg transition ${playing ? "border-amber-400 bg-amber-400/15 text-amber-300" : "border-white/10 bg-white/[0.04] text-slate-200"}`}
           >
             {playing ? <span className="flex items-center gap-1"><Waveform active bars={3} className="h-3.5" /><Square className="h-3 w-3" fill="currentColor" aria-hidden /></span> : <Volume2 className="h-5 w-5" aria-hidden />}
           </button>
@@ -146,7 +147,7 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
               rel="noreferrer"
               className="flex items-center justify-center gap-2 rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-3 text-sm font-semibold text-violet-200"
             >
-              <SolanaGlyph /> Ver prueba en Solana Explorer <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              <SolanaGlyph /> {t.app.sheet.viewProof} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
             </a>
           ) : (
             <button
@@ -157,17 +158,17 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
             >
               {anchorState === "pending" ? <Spinner /> : <SolanaGlyph />}
               {anchorState === "pending"
-                ? "Anclando en Devnet…"
+                ? t.app.sheet.anchoring
                 : selfAnchor
-                  ? "Anclar con mi wallet (paga la comisión)"
+                  ? t.app.sheet.selfAnchor
                   : anchorBlocked
-                    ? "Treasury sin fondos en Devnet"
-                    : "Anclar evidencia en Solana"}
+                    ? t.app.sheet.noFunds
+                    : t.app.sheet.anchor}
             </button>
           )}
           {r.walletAddress && (
             <p className="mt-2 text-center text-[11px] text-zinc-500">
-              Reportero{" "}
+              {t.app.sheet.reporter}{" "}
               <a className="font-mono text-zinc-400 underline" href={explorerAddressUrl(r.walletAddress)} target="_blank" rel="noreferrer">
                 {shortAddress(r.walletAddress)}
               </a>

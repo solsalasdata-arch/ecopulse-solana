@@ -38,7 +38,7 @@ import { buildSeedReports } from "@/lib/seed";
 import type { EcoReport, Severity } from "@/lib/types";
 import { ActivityArea, CategoryDonut, SeverityBars, TrustGauge } from "./Charts";
 import { Globe, type GlobeMarker } from "./Globe";
-import { LangProvider, useLang, type Lang } from "./i18n";
+import { LangProvider, LangToggle, useLang, type Lang } from "./i18n";
 import { CountUp, Reveal, TiltCard } from "./motion";
 
 const REPO = "https://github.com/solsalasdata-arch/ecopulse-solana";
@@ -112,28 +112,6 @@ function Logo() {
         Eco<span className="text-emerald-400">Pulse</span>
       </span>
     </Link>
-  );
-}
-
-function LangToggle() {
-  const { lang, setLang } = useLang();
-  const opts: Lang[] = ["en", "es"];
-  return (
-    <div role="group" aria-label="Language" className="flex rounded-full border border-white/10 bg-white/[0.04] p-0.5 font-mono text-xs">
-      {opts.map((o) => (
-        <button
-          key={o}
-          type="button"
-          onClick={() => setLang(o)}
-          aria-pressed={lang === o}
-          className={`rounded-full px-2.5 py-1 font-semibold uppercase transition ${
-            lang === o ? "bg-emerald-400 text-slate-950" : "text-zinc-400 hover:text-white"
-          }`}
-        >
-          {o}
-        </button>
-      ))}
-    </div>
   );
 }
 

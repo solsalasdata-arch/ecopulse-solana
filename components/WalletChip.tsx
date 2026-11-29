@@ -1,5 +1,6 @@
 "use client";
 
+import { useLang } from "@/components/landing/i18n";
 import { Wallet, Zap } from "lucide-react";
 import { shortAddress } from "@/lib/config";
 import { formatSol } from "@/lib/format";
@@ -7,6 +8,7 @@ import { useWallet } from "@/lib/client/wallet";
 
 export function WalletChip({ onClick }: { onClick?: () => void }) {
   const { address, mode, balance, connectDemo } = useWallet();
+  const { lang } = useLang();
   if (!address) {
     return (
       <button
@@ -27,7 +29,7 @@ export function WalletChip({ onClick }: { onClick?: () => void }) {
       <Wallet className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
       <span className="font-mono">{shortAddress(address)}</span>
       <span className="text-zinc-400">{mode === "demo" ? "demo" : mode}</span>
-      <span className="font-semibold text-emerald-300">{formatSol(balance, 3)}</span>
+      <span className="font-semibold text-emerald-300">{formatSol(balance, 3, lang)}</span>
     </button>
   );
 }

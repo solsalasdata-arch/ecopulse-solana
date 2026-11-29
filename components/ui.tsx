@@ -1,5 +1,6 @@
 "use client";
 
+import { useLang } from "@/components/landing/i18n";
 import { CATEGORIES, SEVERITIES, trustTone } from "@/lib/categories";
 import { ExternalLink } from "lucide-react";
 import { TREASURY_PUBLIC_KEY, explorerAddressUrl } from "@/lib/config";
@@ -7,29 +8,33 @@ import type { Category, Severity } from "@/lib/types";
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
   const s = SEVERITIES[severity];
+  const { t } = useLang();
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${s.badge}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} />
-      {s.label}
+      {t.sev[severity]}
     </span>
   );
 }
 
 export function CategoryBadge({ category }: { category: Category }) {
   const c = CATEGORIES[category];
+  const { t } = useLang();
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${c.bg} ${c.text} ${c.ring}`}>
       <c.icon className="h-3 w-3" aria-hidden />
-      {c.label}
+      {t.cat[category]}
     </span>
   );
 }
 
 export function TrustScore({ score, compact = false }: { score: number; compact?: boolean }) {
-  const t = trustTone(score);
+  const { t } = useLang();
+  const tone = trustTone(score);
+  const label = score >= 80 ? t.app.trust.high : score >= 55 ? t.app.trust.medium : t.app.trust.low;
   if (compact) {
     return (
-      <span className={`font-mono text-xs font-bold ${t.text}`} title="Trust Score">
+      <span className={`font-mono text-xs font-bold ${tone.text}`} title={t.app.trust.label}>
         {score}
         <span className="text-zinc-500">/100</span>
       </span>
@@ -38,13 +43,13 @@ export function TrustScore({ score, compact = false }: { score: number; compact?
   return (
     <div>
       <div className="flex items-baseline justify-between">
-        <span className="text-xs uppercase tracking-wider text-zinc-400">Trust Score</span>
-        <span className={`text-xs font-medium ${t.text}`}>{t.label}</span>
+        <span className="text-xs uppercase tracking-wider text-zinc-400">{t.app.trust.label}</span>
+        <span className={`text-xs font-medium ${tone.text}`}>{label}</span>
       </div>
       <div className="mt-1 flex items-center gap-3">
-        <span className={`font-mono text-3xl font-bold ${t.text}`}>{score}</span>
-        <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800">
-          <div className={`h-full rounded-full ${t.bar} transition-all duration-500`} style={{ width: `${score}%` }} />
+        <span className={`font-mono text-3xl font-bold ${tone.text}`}>{score}</span>
+        <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+          <div className={`h-full rounded-full ${tone.bar} transition-all duration-500`} style={{ width: `${score}%` }} />
         </div>
       </div>
     </div>
@@ -68,12 +73,13 @@ export function SectionHeader({ title, subtitle, right }: { title: string; subti
 }
 
 export function DevnetBadge() {
+  const { t } = useLang();
   return (
     <a
       href={explorerAddressUrl(TREASURY_PUBLIC_KEY)}
       target="_blank"
       rel="noreferrer"
-      title="Ver Treasury Wallet en Solana Explorer"
+      title={t.app.devnetTitle}
       className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-violet-200 transition hover:bg-violet-500/20"
     >
       <span className="relative flex h-1.5 w-1.5">

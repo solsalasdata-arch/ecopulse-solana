@@ -1,5 +1,6 @@
 "use client";
 
+import { LangToggle, useLang } from "@/components/landing/i18n";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Layers, Map as MapIcon, Satellite } from "lucide-react";
@@ -13,13 +14,17 @@ import { WalletChip } from "./WalletChip";
 
 const MapView = dynamic(() => import("./MapView"), {
   ssr: false,
-  loading: () => (
-    <div className="grid h-full w-full place-items-center bg-app text-sm text-zinc-500">Cargando mapa…</div>
-  ),
+  loading: () => <MapLoading />,
 });
+
+function MapLoading() {
+  const { t } = useLang();
+  return <div className="grid h-full w-full place-items-center bg-app text-sm text-zinc-500">{t.app.loadingMap}</div>;
+}
 
 export function MapTab({ focusId, onFocusHandled, active }: { focusId: string | null; onFocusHandled: () => void; active: boolean }) {
   const { reports, backend, live } = useReports();
+  const { t } = useLang();
   const [basemap, setBasemap] = useState<BasemapKey>("dark");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<Set<Category>>(new Set(CATEGORY_KEYS));
@@ -70,11 +75,12 @@ export function MapTab({ focusId, onFocusHandled, active }: { focusId: string | 
               <span className="font-display text-lg font-bold tracking-tight text-white">
                 Eco<span className="text-emerald-400">Pulse</span>
               </span>
+              <LangToggle className="ml-1" />
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <DevnetBadge />
               <span className="text-[10px] uppercase tracking-[0.16em] text-zinc-400">
-                {visible.length} eventos{backend ? ` · ${backend === "supabase" ? (live ? "Supabase realtime" : "Supabase") : "demo local"}` : ""}
+                {t.app.events(visible.length)}{backend ? ` · ${backend === "supabase" ? (live ? t.app.realtime : t.app.supabase) : t.app.localDemo}` : ""}
               </span>
             </div>
           </div>
@@ -96,7 +102,7 @@ export function MapTab({ focusId, onFocusHandled, active }: { focusId: string | 
                 }`}
               >
                 <span className="h-2 w-2 rounded-full" style={{ background: on ? meta.color : "#334155" }} />
-                {meta.short}
+                {t.catShort[c]}
                 <span className="text-zinc-500">{count}</span>
               </button>
             );
@@ -105,7 +111,7 @@ export function MapTab({ focusId, onFocusHandled, active }: { focusId: string | 
       </div>
 
       <div className="absolute right-3 top-[11.25rem] z-[500] flex flex-col overflow-hidden rounded-2xl glass-dark shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
-        <span className="flex items-center justify-center border-b border-white/[0.06] py-1 text-zinc-500" title="Capa base">
+        <span className="flex items-center justify-center border-b border-white/[0.06] py-1 text-zinc-500" title={t.app.baseLayer}>
           <Layers className="h-3.5 w-3.5" aria-hidden />
         </span>
         {(Object.keys(BASEMAPS) as BasemapKey[]).map((k) => {
@@ -117,13 +123,13 @@ export function MapTab({ focusId, onFocusHandled, active }: { focusId: string | 
               type="button"
               onClick={() => setBasemap(k)}
               aria-pressed={on}
-              title={BASEMAPS[k].label}
+              title={t.app.basemap[k]}
               className={`flex flex-col items-center gap-0.5 px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-wide transition ${
                 on ? "bg-emerald-400/15 text-emerald-300" : "text-zinc-400 hover:text-slate-200"
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden />
-              {BASEMAPS[k].label}
+              {t.app.basemap[k]}
             </button>
           );
         })}

@@ -1,5 +1,6 @@
 "use client";
 
+import { LangProvider } from "@/components/landing/i18n";
 import { useEffect, useState } from "react";
 import { AlertsTab } from "@/components/AlertsTab";
 import { BottomNav, type Tab } from "@/components/BottomNav";
@@ -32,6 +33,7 @@ export default function AppPage() {
   };
 
   return (
+    <LangProvider>
     <ToastProvider>
       <WalletProvider>
         <ReportsProvider>
@@ -50,5 +52,6 @@ export default function AppPage() {
         </ReportsProvider>
       </WalletProvider>
     </ToastProvider>
+    </LangProvider>
   );
 }

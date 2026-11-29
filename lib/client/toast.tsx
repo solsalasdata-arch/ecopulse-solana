@@ -1,6 +1,7 @@
 "use client";
 
 import { ExternalLink } from "lucide-react";
+import { useLang } from "@/components/landing/i18n";
 
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 
@@ -11,13 +12,14 @@ const Ctx = createContext<(text: string, tone?: Tone, href?: string) => void>(()
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const { t: dict } = useLang();
   const push = useCallback((text: string, tone: Tone = "info", href?: string) => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t.slice(-2), { id, text, tone, href }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), href ? 8000 : 4000);
   }, []);
   const tones: Record<Tone, string> = {
-    info: "border-slate-700 bg-slate-900/95 text-slate-100",
+    info: "border-white/10 bg-[#0a0d12]/95 text-slate-100",
     success: "border-emerald-500/50 bg-emerald-950/95 text-emerald-100",
     error: "border-rose-500/50 bg-rose-950/95 text-rose-100",
   };
@@ -30,7 +32,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {t.text}
             {t.href && (
               <a href={t.href} target="_blank" rel="noreferrer" className="ml-2 font-semibold text-emerald-300 underline">
-                Ver en Explorer <ExternalLink className="inline h-3 w-3" aria-hidden />
+                {dict.app.viewExplorer} <ExternalLink className="inline h-3 w-3" aria-hidden />
               </a>
             )}
           </div>

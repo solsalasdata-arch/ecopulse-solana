@@ -1,5 +1,6 @@
 "use client";
 
+import { useLang } from "@/components/landing/i18n";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Camera, Check, ExternalLink, Loader2, LocateFixed, Map as MapIcon, ShieldCheck } from "lucide-react";
@@ -14,7 +15,7 @@ import { SectionHeader, Spinner, TrustScore } from "./ui";
 
 const LocationPicker = dynamic(() => import("./LocationPicker"), {
   ssr: false,
-  loading: () => <div className="h-56 w-full animate-pulse rounded-xl bg-slate-900" />,
+  loading: () => <div className="h-56 w-full animate-pulse rounded-xl bg-white/[0.03]" />,
 });
 
 type Geo = { lat: number; lng: number; accuracy: number | null; source: "gps" | "manual" };
@@ -24,6 +25,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
   const { address, mode, connectDemo, balance, sendMemo } = useWallet();
   const { submit, anchor, treasury } = useReports();
   const toast = useToast();
+  const { t } = useLang();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [photo, setPhoto] = useState<{ preview: string; dataUrl: string; sha256: string; name: string } | null>(null);
@@ -69,7 +71,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
   const onFile = async (file: File | undefined) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      toast("El archivo debe ser una imagen", "error");
+      toast(t.app.form.notImage, "error");
       return;
     }
     setHashing(true);
@@ -77,7 +79,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
       const [sha256, dataUrl] = await Promise.all([sha256File(file), compressImage(file)]);
       setPhoto({ preview: URL.createObjectURL(file), dataUrl, sha256, name: file.name });
     } catch (e) {
-      toast(e instanceof Error ? e.message : "No se pudo procesar la foto", "error");
+      toast(e instanceof Error ? e.message : t.app.form.photoFail, "error");
     } finally {
       setHashing(false);
     }
@@ -116,7 +118,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
       });
     } catch (err) {
       setStep("idle");
-      toast(err instanceof Error ? err.message : "No se pudo guardar", "error");
+      toast(err instanceof Error ? err.message : t.app.form.saveFail, "error");
       return;
     }
 
@@ -124,9 +126,9 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
     try {
       const anchored = await anchor(report.id, selfAnchor ? sendMemo : undefined);
       setResult({ report: anchored });
-      toast(anchored.rewardLamports ? `Anclado en Devnet · +${REWARD_SOL} SOL` : "Anclado en Devnet con tu wallet", "success", anchored.explorerUrl ?? undefined);
+      toast(anchored.rewardLamports ? t.app.form.toastReward(REWARD_SOL) : t.app.form.toastSelf, "success", anchored.explorerUrl ?? undefined);
     } catch (err) {
-      setResult({ report, anchorError: err instanceof Error ? err.message : "Error al anclar" });
+      setResult({ report, anchorError: err instanceof Error ? err.message : t.app.form.anchorError });
     }
     setStep("done");
   };
@@ -135,20 +137,20 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
     const r = result.report;
     return (
       <div className="h-full overflow-y-auto">
-        <SectionHeader title="Reporte enviado" subtitle="Evidencia registrada en la red EcoPulse" />
+        <SectionHeader title={t.app.form.sent} subtitle={t.app.form.sentSub} />
         <div className="space-y-3 p-4">
           <Stepper hashing={false} hasPhoto step="done" anchored={!!r.signature} />
-          <StepRow done label="Hash SHA-256 calculado en el dispositivo" detail={r.sha256} mono />
-          <StepRow done label="Reporte guardado" detail={`${r.id} · ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}`} mono />
+          <StepRow done label={t.app.form.hashDone} detail={r.sha256} mono />
+          <StepRow done label={t.app.form.saved} detail={`${r.id} · ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}`} mono />
           <StepRow
             done={!!r.signature}
             error={result.anchorError}
             label={
               r.signature
                 ? r.rewardLamports
-                  ? `Anclado en Solana Devnet · +${(r.rewardLamports / 1e9).toFixed(3)} SOL`
-                  : "Anclado en Solana Devnet con tu wallet"
-                : "Anclaje on-chain pendiente"
+                  ? t.app.form.anchoredReward((r.rewardLamports / 1e9).toFixed(3))
+                  : t.app.form.anchoredSelf
+                : t.app.form.anchorPending
             }
             detail={r.signature ?? result.anchorError}
             mono={!!r.signature}
@@ -161,9 +163,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
                 <span>
                   {r.verificationSummary}
                   {r.verificationSource && (
-                    <a href={r.verificationSource} target="_blank" rel="noreferrer" className="ml-1 text-emerald-300 underline">
-                      fuente
-                    </a>
+                    <a href={r.verificationSource} target="_blank" rel="noreferrer" className="ml-1 text-emerald-300 underline">{t.app.form.source}</a>
                   )}
                 </span>
               </p>
@@ -171,16 +171,12 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
           </div>
           {r.explorerUrl && (
             <a href={r.explorerUrl} target="_blank" rel="noreferrer" className="block rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-3 text-center text-sm font-semibold text-violet-200">
-              Ver transacción en Solana Explorer <ExternalLink className="inline h-3.5 w-3.5" aria-hidden />
+              {t.app.form.viewTx} <ExternalLink className="inline h-3.5 w-3.5" aria-hidden />
             </a>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => onDone(r.id)} className="rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950">
-              Ver en el mapa
-            </button>
-            <button type="button" onClick={reset} className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-semibold">
-              Nuevo reporte
-            </button>
+            <button type="button" onClick={() => onDone(r.id)} className="rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950">{t.app.form.viewMap}</button>
+            <button type="button" onClick={reset} className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-semibold">{t.app.form.newReport}</button>
           </div>
         </div>
       </div>
@@ -190,18 +186,18 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
   return (
     <form onSubmit={onSubmit} className="h-full overflow-y-auto">
       <SectionHeader
-        title="Reportar evento"
-        subtitle="Foto + GPS + hash, anclado en Solana"
+        title={t.app.form.title}
+        subtitle={t.app.form.subtitle}
         right={
           <span className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-1 font-mono text-[11px] text-zinc-400">
-            {address ? `${mode === "demo" ? "demo " : ""}${shortAddress(address)}` : "sin wallet"}
+            {address ? `${mode === "demo" ? "demo " : ""}${shortAddress(address)}` : t.app.form.noWallet}
           </span>
         }
       />
       <div className="mx-2 mt-3 space-y-5 rounded-t-3xl border border-b-0 border-white/[0.08] bg-white/[0.02] p-4 pb-8 shadow-[0_-20px_60px_rgba(0,0,0,0.35)]">
         {/* 1. Photo */}
         <section>
-          <Label n={1} text="Evidencia fotográfica" />
+          <Label n={1} text={t.app.form.photo} />
           <input
             ref={fileRef}
             type="file"
@@ -217,14 +213,14 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
           >
             {photo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={photo.preview} alt="Vista previa" className="absolute inset-0 h-full w-full object-cover" />
+              <img src={photo.preview} alt={t.app.form.preview} className="absolute inset-0 h-full w-full object-cover" />
             ) : hashing ? (
               <Spinner className="h-6 w-6" />
             ) : (
               <>
                 <Camera className="h-10 w-10 text-emerald-400/80" aria-hidden />
-                <span className="mt-1 text-sm font-semibold text-slate-200">Tomar foto</span>
-                <span className="text-xs">Cámara trasera o galería</span>
+                <span className="mt-1 text-sm font-semibold text-slate-200">{t.app.form.takePhoto}</span>
+                <span className="text-xs">{t.app.form.cameraHint}</span>
               </>
             )}
           </label>
@@ -238,7 +234,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
 
         {/* 2. Location */}
         <section>
-          <Label n={2} text="Ubicación" />
+          <Label n={2} text={t.app.form.location} />
           <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md px-3 py-2.5 text-sm">
             <div className="min-w-0">
               {geo ? (
@@ -247,15 +243,15 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
                     {geo.lat.toFixed(5)}, {geo.lng.toFixed(5)}
                   </p>
                   <p className="text-xs text-zinc-400">
-                    {geo.source === "gps" ? `GPS ±${Math.round(geo.accuracy ?? 0)} m` : "Selección manual en mapa"}
+                    {geo.source === "gps" ? `GPS ±${Math.round(geo.accuracy ?? 0)} m` : t.app.form.manual}
                   </p>
                 </>
               ) : geoStatus === "locating" ? (
                 <p className="flex items-center gap-2 text-zinc-400">
-                  <Spinner /> Obteniendo GPS…
+                  <Spinner /> {t.app.form.locating}
                 </p>
               ) : (
-                <p className="text-amber-300">GPS no disponible · tocá el mapa</p>
+                <p className="text-amber-300">{t.app.form.gpsUnavailable}</p>
               )}
             </div>
             <div className="flex shrink-0 gap-1.5">
@@ -263,21 +259,21 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
                 <LocateFixed className="h-3.5 w-3.5" aria-hidden /> GPS
               </button>
               <button type="button" onClick={() => setShowPicker((v) => !v)} className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs">
-                <MapIcon className="h-3.5 w-3.5" aria-hidden /> {showPicker ? "Ocultar" : "Mapa"}
+                <MapIcon className="h-3.5 w-3.5" aria-hidden /> {showPicker ? t.app.form.hide : t.app.form.map}
               </button>
             </div>
           </div>
           {showPicker && (
             <div className="mt-2">
               <LocationPicker value={geo} onPick={(lat, lng) => setGeo({ lat, lng, accuracy: null, source: "manual" })} />
-              <p className="mt-1 text-[11px] text-zinc-500">Tocá el mapa para fijar el punto del evento.</p>
+              <p className="mt-1 text-[11px] text-zinc-500">{t.app.form.pickHint}</p>
             </div>
           )}
         </section>
 
         {/* 3. Category */}
         <section>
-          <Label n={3} text="Categoría" />
+          <Label n={3} text={t.app.form.category} />
           <div className="grid grid-cols-2 gap-2">
             {CATEGORY_KEYS.map((c) => {
               const m = CATEGORIES[c];
@@ -293,7 +289,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
                   }`}
                 >
                   <m.icon className="h-5 w-5 shrink-0" aria-hidden />
-                  {m.label}
+                  {t.cat[c]}
                 </button>
               );
             })}
@@ -302,7 +298,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
 
         {/* 4. Severity */}
         <section>
-          <Label n={4} text="Severidad" />
+          <Label n={4} text={t.app.form.severity} />
           <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-1">
             {SEVERITY_KEYS.map((s) => (
               <button
@@ -312,7 +308,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
                 aria-pressed={severity === s}
                 className={`rounded-lg py-2 text-xs font-bold transition ${severity === s ? `ring-1 ${SEVERITIES[s].badge}` : "text-zinc-400"}`}
               >
-                {SEVERITIES[s].label}
+                {t.sev[s]}
               </button>
             ))}
           </div>
@@ -320,12 +316,12 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
 
         {/* 5. Description */}
         <section>
-          <Label n={5} text="Descripción breve" />
+          <Label n={5} text={t.app.form.description} />
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value.slice(0, 280))}
             rows={3}
-            placeholder="Ej: columna de humo en la ladera, viento fuerte hacia el pueblo…"
+            placeholder={t.app.form.placeholder}
             className="w-full resize-none rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md px-3 py-2.5 text-sm placeholder:text-slate-600 focus:border-emerald-400/60 focus:outline-none"
           />
           <p className="text-right text-[11px] text-zinc-500">{description.length}/280</p>
@@ -340,22 +336,22 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
         >
           {step === "saving" && (
             <>
-              <Spinner /> Verificando y guardando…
+              <Spinner /> {t.app.form.saving}
             </>
           )}
           {step === "anchoring" && (
             <>
-              <Spinner /> Anclando en Solana Devnet…
+              <Spinner /> {t.app.form.anchoring}
             </>
           )}
-          {step === "idle" && (address ? "Enviar y anclar en Solana" : "Activar Demo Wallet y enviar")}
+          {step === "idle" && (address ? t.app.form.submit : t.app.form.activateSubmit)}
         </button>
         <p className="text-center text-[11px] text-zinc-500">
           {treasury?.funded === false
             ? selfAnchor
-              ? "Treasury sin fondos: tu wallet firma el memo on-chain y paga solo la comisión (~0.000005 SOL)."
-              : "Treasury sin fondos: el reporte se guarda y podés anclarlo después desde Impacto."
-            : `Recompensa: ${REWARD_SOL} SOL de Devnet + memo on-chain con el hash de tu evidencia.`}
+              ? t.app.form.footSelf
+              : t.app.form.footLater
+            : t.app.form.footReward(REWARD_SOL)}
         </p>
       </div>
     </form>
@@ -385,16 +381,16 @@ function StepRow({ done, error, label, detail, mono }: { done: boolean; error?: 
   );
 }
 
-const STEPS = ["Hashing", "Verifying", "Anchoring on Solana"] as const;
-
 function Stepper({ hashing, hasPhoto, step, anchored = false }: { hashing: boolean; hasPhoto: boolean; step: string; anchored?: boolean }) {
+  const { t } = useLang();
+  const STEPS = t.app.form.steps;
   const state = (i: number): "done" | "active" | "todo" => {
     if (i === 0) return hashing ? "active" : hasPhoto ? "done" : "todo";
     if (i === 1) return step === "saving" ? "active" : step === "anchoring" || step === "done" ? "done" : "todo";
     return step === "anchoring" ? "active" : step === "done" && anchored ? "done" : "todo";
   };
   return (
-    <ol className="flex items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-2 backdrop-blur-md" aria-label="Progreso">
+    <ol className="flex items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-2 backdrop-blur-md" aria-label={t.app.form.progress}>
       {STEPS.map((label, i) => {
         const s = state(i);
         return (

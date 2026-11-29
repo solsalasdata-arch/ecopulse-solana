@@ -1,5 +1,6 @@
 "use client";
 
+import { useLang } from "@/components/landing/i18n";
 import { Bell, Camera, Map as MapIcon, Wallet } from "lucide-react";
 import { useReports } from "@/lib/client/reports";
 
@@ -9,6 +10,7 @@ const ICONS = { map: MapIcon, alerts: Bell, impact: Wallet } as const;
 
 export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
   const { reports } = useReports();
+  const { t } = useLang();
   const urgent = reports.filter((r) => r.severity === "critical").length;
 
   const item = (key: Exclude<Tab, "report">, label: string, badge?: number) => {
@@ -33,23 +35,23 @@ export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => v
 
   return (
     <nav className="relative z-[1000] mx-3 mb-[max(env(safe-area-inset-bottom),0.6rem)] flex items-end rounded-[1.6rem] px-2 shadow-[0_12px_40px_rgba(0,0,0,0.55)] glass-dark">
-      {item("map", "Mapa")}
+      {item("map", t.app.nav.map)}
       <div className="flex flex-1 justify-center">
         <button
           type="button"
           onClick={() => onChange("report")}
           aria-current={tab === "report" ? "page" : undefined}
-          aria-label="Reportar evento"
+          aria-label={t.app.nav.reportAria}
           className={`-mt-7 flex flex-col items-center gap-1 text-[11px] font-semibold ${tab === "report" ? "text-emerald-300" : "text-slate-200"}`}
         >
           <span className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-slate-950 btn-glow ring-4 ring-[#05070a]">
             <Camera className="h-8 w-8" strokeWidth={2.2} aria-hidden />
           </span>
-          Reportar
+          {t.app.nav.report}
         </button>
       </div>
-      {item("alerts", "Alertas", urgent)}
-      {item("impact", "Impacto")}
+      {item("alerts", t.app.nav.alerts, urgent)}
+      {item("impact", t.app.nav.impact)}
     </nav>
   );
 }

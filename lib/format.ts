@@ -8,7 +8,7 @@ export function timeAgo(iso: string) {
   return `hace ${Math.round(h / 24)} d`;
 }
 
-export function formatSol(v: number | null | undefined, digits = 4) {
+export function formatSol(v: number | null | undefined, digits = 4, lang: "en" | "es" = "es") {
   if (v == null) return "—";
-  return `${v.toLocaleString("es-AR", { maximumFractionDigits: digits, minimumFractionDigits: 0 })} SOL`;
+  return `${v.toLocaleString(lang === "en" ? "en-US" : "es-AR", { maximumFractionDigits: digits, minimumFractionDigits: 0 })} SOL`;
 }
