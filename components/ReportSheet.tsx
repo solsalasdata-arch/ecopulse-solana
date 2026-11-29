@@ -66,7 +66,7 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
   };
 
   return (
-    <div className="absolute inset-x-0 bottom-0 z-[900] max-h-[78%] animate-sheet-up overflow-y-auto rounded-t-3xl border-t border-white/10 bg-[#070a0f]/95 shadow-[0_-20px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl">
+    <div className="absolute inset-x-0 bottom-0 z-[1100] max-h-[78%] animate-sheet-up overflow-y-auto rounded-t-3xl border-t border-white/10 bg-[#070a0f]/95 shadow-[0_-20px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl">
       <div className="sticky top-0 z-10 flex justify-center bg-gradient-to-b from-[#070a0f] to-transparent pb-2 pt-2">
         <button type="button" onClick={onClose} aria-label={t.app.sheet.close} className="h-1.5 w-12 rounded-full bg-white/20" />
       </div>
