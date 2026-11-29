@@ -76,6 +76,7 @@ Las fotos de los 8 reportes de ejemplo son de Wikimedia Commons, redimensionadas
 | Corumbá / Pantanal | [Incêndios Florestais no Pantanal](https://commons.wikimedia.org/wiki/File:Inc%C3%AAndios_Florestais_no_Pantanal.jpg) | Marcella Montenegro | CC BY-SA 4.0 |
 | Puno | [Flora de Chucuito cubiertas de escarcha producto de la helada](https://commons.wikimedia.org/wiki/File:Flora_de_Chucuito_cubiertas_de_escarcha_producto_de_la_helada.jpg) | Lourdes Velarde Capaca | CC BY-SA 4.0 |
 | Reporte de prueba de Judge Mode · Yuto | [Incendio en Yuto (Jujuy) 4](https://commons.wikimedia.org/wiki/File:Incendio_en_Yuto_(Jujuy)_4.jpg) | Andrés Octavio Arias | CC BY-SA 4.0 |
+| Reporte de prueba de Judge Mode · Caimancito | [Incendio en Yuto, cercanías de Caimancito (Jujuy)](https://commons.wikimedia.org/wiki/File:Incendio_en_Yuto,_cercan%C3%ADas_de_Caimancito_(Jujuy).jpg) | Andrés Octavio Arias | CC BY-SA 4.0 |
 
 ## Licencia
 
