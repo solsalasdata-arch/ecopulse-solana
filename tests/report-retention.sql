@@ -5,7 +5,7 @@ values
     'https://example.test/storage/v1/object/public/photos/2026-01-01/e0000000-0000-4000-8000-000000000001.jpg',
     'owner', true, now(), array['voter']),
   ('e0000000-0000-4000-8000-000000000002', 'fire', 'high', 'keep', -25, -65, null, null, 'expire-hash',
-    'https://example.test/storage/v1/object/public/photos/2026-01-01/e0000000-0000-4000-8000-000000000002.jpg',
+    'https://example.test/storage/v1/object/public/photos/2026-01-01/e0000000-0000-4000-8000-000000000002.png',
     'owner', true, now() - interval '91 days', '{}');
 
 do $$
@@ -30,7 +30,10 @@ begin
   if public.retire_eco_photos() <> 1 or public.retire_eco_photos() <> 0 then
     raise exception 'photo expiry failed or ran twice';
   end if;
+  perform public.queue_eco_photo(expired, null);
+  perform public.queue_eco_photo(expired, 'data:image/png;base64,YQ==');
   if not exists (select from public.reports where id = expired and deleted_at is null and image_url is null and description = 'keep')
+     or not exists (select from public.report_photo_removals where bucket = 'photos' and object_path = '2026-01-01/' || expired::text || '.png')
      or (select count(*) from public.report_photo_removals where bucket = 'photos') <> 2 then
     raise exception 'photo cleanup queue lost an object or retired the report';
   end if;

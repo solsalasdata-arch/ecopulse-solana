@@ -16,7 +16,7 @@ create or replace function public.queue_eco_photo(p_id uuid, p_image_url text)
 returns void language sql set search_path = '' as $$
   insert into public.report_photo_removals (bucket, object_path)
   select parts[1], parts[2]
-  from regexp_match(p_image_url, '^https?://[^/]+/storage/v1/object/public/([A-Za-z0-9._-]+)/([0-9]{4}-[0-9]{2}-[0-9]{2}/' || p_id::text || '\.jpg)$') AS parts
+  from regexp_matches(p_image_url, '^https?://[^/]+/storage/v1/object/public/([A-Za-z0-9._-]+)/([0-9]{4}-[0-9]{2}-[0-9]{2}/' || p_id::text || '\.[A-Za-z0-9.+-]+)$') AS parts
   on conflict do nothing;
 $$;
 
