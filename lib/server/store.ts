@@ -20,6 +20,7 @@ type Row = {
   description: string | null;
   lat: number;
   lng: number;
+  gps_accuracy: number | null;
   location_name: string | null;
   image_url: string | null;
   photo_verified: boolean;
@@ -47,6 +48,7 @@ function toRow(r: EcoReport): Row {
     description: r.description,
     lat: r.lat,
     lng: r.lng,
+    gps_accuracy: r.gpsAccuracy,
     location_name: r.locationName,
     image_url: r.imageUrl,
     photo_verified: r.photoVerified,
@@ -92,6 +94,7 @@ function fromRow(row: Row): EcoReport {
   const locationName = row.location_name && !/^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/.test(row.location_name)
     ? row.location_name : `${lat}, ${lng}`;
   const signature = row.tx_signature;
+  const gpsAccuracy = row.gps_accuracy ?? extra?.gpsAccuracy ?? null;
   return {
     id: row.id,
     category,
@@ -111,8 +114,11 @@ function fromRow(row: Row): EcoReport {
     status: STATUSES.includes(row.status as ReportStatus) ? (row.status as ReportStatus) : signature ? "anchored" : "pending",
     confirmations: Number(row.confirmations ?? 0),
     confirmedBy: row.confirmed_by ?? [],
-    gpsAccuracy: extra?.gpsAccuracy ?? null,
-    metrics: extra?.metrics ?? [{ label: "Evidencia", value: row.image_url ? "Foto + SHA-256" : "Solo hash" }],
+    gpsAccuracy,
+    metrics: extra?.metrics ?? [
+      ...(gpsAccuracy == null ? [] : [{ label: "Precisión GPS", value: `±${gpsAccuracy} m` }]),
+      { label: "Evidencia", value: row.image_url ? "Foto + SHA-256" : "Solo hash" },
+    ],
     source: isSeedId(row.id) ? "seed" : "citizen",
     createdAt: row.created_at,
     signature,

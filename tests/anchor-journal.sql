@@ -1,10 +1,10 @@
 -- Run after schema.sql and the wallet/evidence/anchor migration on a disposable database.
 begin;
 
-insert into public.reports (id, category, severity, description, lat, lng, image_url, image_sha256, wallet_address, status, photo_verified)
+insert into public.reports (id, category, severity, description, lat, lng, image_url, image_sha256, wallet_address, status, photo_verified, gps_accuracy)
 values
-  ('9865d468-b3d7-4066-80f0-0be07f83043b', 'fire', 'high', 'Test', -25, -65, '/test.jpg', repeat('a', 64), 'author', 'verified', true),
-  ('7dea1e4d-313f-42b1-aeca-ff7ab2283dea', 'fire', 'high', 'Test', -25, -65, '/test.jpg', repeat('b', 64), 'author', 'verified', false);
+  ('9865d468-b3d7-4066-80f0-0be07f83043b', 'fire', 'high', 'Test', -25, -65, '/test.jpg', repeat('a', 64), 'author', 'verified', true, 0),
+  ('7dea1e4d-313f-42b1-aeca-ff7ab2283dea', 'fire', 'high', 'Test', -25, -65, '/test.jpg', repeat('b', 64), 'author', 'verified', false, null);
 
 do $$
 declare
@@ -49,6 +49,11 @@ begin
 
   if not exists (select from public.confirm_eco_report(report_id_under_test, 'voter')) or exists (select from public.confirm_eco_report(report_id_under_test, 'voter')) then
     raise exception 'confirmation did not deduplicate';
+  end if;
+
+  if (select gps_accuracy from public.reports where id = report_id_under_test) is distinct from 0
+     or (select gps_accuracy from public.reports where id = legacy) is not null then
+    raise exception 'GPS accuracy did not persist or missing accuracy was overwritten';
   end if;
 
   perform public.finish_eco_anchor(report_id_under_test, 'first', '/final', 5000000);

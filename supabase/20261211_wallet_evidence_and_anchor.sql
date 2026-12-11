@@ -5,6 +5,7 @@ drop policy if exists "anon update" on public.reports;
 revoke insert, update on public.reports from public, anon, authenticated;
 
 alter table public.reports
+  add column if not exists gps_accuracy integer check (gps_accuracy between 0 and 100000),
   add column if not exists photo_verified boolean not null default false,
   add column if not exists confirmed_by text[] not null default '{}';
 
