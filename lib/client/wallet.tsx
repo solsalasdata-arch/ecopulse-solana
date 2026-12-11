@@ -5,6 +5,7 @@ import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, Transaction, Transact
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import nacl from "tweetnacl";
 import { MEMO_PROGRAM_ID, SOLANA_RPC_URL } from "../config";
+import devnet from "../devnet.json";
 import type { SignMessage } from "../wallet-proof";
 
 export type WalletMode = "demo" | "phantom" | "solflare";
@@ -44,8 +45,8 @@ interface WalletState {
   refreshBalance: () => Promise<void>;
   requestAirdrop: () => Promise<string>;
   signMessage: SignMessage;
-  /** Signs and sends a SPL Memo paid by the connected wallet; returns the confirmed signature. */
-  sendMemo: (memo: string) => Promise<string>;
+  /** Signs and sends an SPL Memo paid by the connected wallet; returns the submitted signature. */
+  sendMemo: (memo: string, sent?: (signature: string) => void) => Promise<string>;
   hasInjected: { phantom: boolean; solflare: boolean };
 }
 
@@ -188,9 +189,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [mode]);
 
   const sendMemo = useCallback(
-    async (memo: string) => {
+    async (memo: string, sent?: (signature: string) => void) => {
       if (!address || !mode) throw new Error("Conectá una wallet");
       const c = conn();
+      if (await c.getGenesisHash() !== devnet.genesisHash) throw new Error("El RPC de Solana debe apuntar a Devnet");
       const payer = new PublicKey(address);
       const bh = await c.getLatestBlockhash("confirmed");
       const tx = new Transaction({ feePayer: payer, ...bh }).add(
@@ -214,7 +216,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           signature = await c.sendRawTransaction((await provider.signTransaction(tx)).serialize());
         } else throw new Error("La wallet no permite firmar transacciones");
       }
-      await c.confirmTransaction({ signature, ...bh }, "confirmed");
+      sent?.(signature);
       refreshBalance().catch(() => undefined);
       return signature;
     },

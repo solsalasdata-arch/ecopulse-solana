@@ -16,7 +16,11 @@ export const runtime = "nodejs";
 export function GET() {
   return apiResponse(async () => {
     const { reports, backend } = await listReports();
-    return NextResponse.json({ ok: true, backend, reports: reports.map(approximateReportLocation) });
+    return NextResponse.json({
+      ok: true,
+      backend,
+      reports: reports.map((report) => ({ ...approximateReportLocation(report), imageUrl: report.source === "seed" ? report.imageUrl : null })),
+    });
   });
 }
 

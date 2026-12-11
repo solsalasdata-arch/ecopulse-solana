@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { anchorMemo } from "@/lib/anchor-memo";
 import { explorerTxUrl } from "@/lib/config";
 import { deliverAnchor } from "@/lib/server/anchor-delivery";
 import { getReservedAnchor, reserveAnchor } from "@/lib/server/anchor-journal";
@@ -6,7 +7,7 @@ import { ApiError, apiResponse, isUuid, jsonError, readJson } from "@/lib/server
 import { rateLimit } from "@/lib/server/rate-limit";
 import { finishAnchor, getReport } from "@/lib/server/store";
 import { getSupabase } from "@/lib/server/supabase";
-import { getDevnetConnection, getTreasury, getTreasuryStatus, parsePublicKey, prepareTreasuryAnchor, verifySelfAnchor, type AnchorPayload } from "@/lib/server/treasury";
+import { getDevnetConnection, getTreasury, getTreasuryStatus, parsePublicKey, prepareTreasuryAnchor, verifySelfAnchor } from "@/lib/server/treasury";
 import { authorizeWallet } from "@/lib/server/wallet-auth";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +47,7 @@ async function anchorRequest(req: Request) {
     if (!/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(body.signature)) return jsonError(400, "Firma inválida");
     if (!report.walletAddress) return jsonError(400, "El reporte no tiene wallet");
     try {
-      await verifySelfAnchor(body.signature, { id: report.id, sha256: report.sha256, wallet: report.walletAddress });
+      await verifySelfAnchor(body.signature, { id: report.id, category: report.category, sha256: report.sha256, wallet: report.walletAddress });
     } catch (e) {
       if (e instanceof ApiError) throw e;
       return jsonError(422, "No se pudo verificar la transacción de Devnet");
@@ -65,8 +66,7 @@ async function anchorRequest(req: Request) {
   let anchor = await getReservedAnchor(report.id);
   const rpc = await getDevnetConnection();
   if (!anchor) {
-    const memo: AnchorPayload = { app: "EcoPulse", id: report.id, cat: report.category, sha256: report.sha256, score: report.trustScore };
-    anchor = await reserveAnchor(report.id, address, await prepareTreasuryAnchor(rpc, memo, recipient));
+    anchor = await reserveAnchor(report.id, address, await prepareTreasuryAnchor(rpc, anchorMemo(report), recipient));
   }
   const outcome = await deliverAnchor(rpc, anchor);
   if (outcome === "pending") return jsonError(503, "Anclaje pendiente de confirmación; podés reintentar sin duplicar el pago");

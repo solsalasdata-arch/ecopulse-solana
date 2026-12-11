@@ -13,7 +13,7 @@ import { ZONES, type Zone } from "@/lib/zones";
 import { SectionHeader, SeverityBadge, TrustScore, Waveform } from "./ui";
 
 export function AlertsTab({ onOpen }: { onOpen: (id: string) => void }) {
-  const { reports, loading, backend } = useReports();
+  const { reports, loading, backend, stale } = useReports();
   const toast = useToast();
   const { t, lang } = useLang();
   const [zone, setZone] = useState<Zone>("all");
@@ -25,10 +25,10 @@ export function AlertsTab({ onOpen }: { onOpen: (id: string) => void }) {
 
   const sorted = useMemo(
     () =>
-      (backend === "supabase" ? reports : [])
+      (backend === "supabase" && !stale ? reports : [])
         .filter((report) => ZONES[zone].test(report) && isActiveAlert(report))
         .sort(bySeverity),
-    [backend, reports, zone],
+    [backend, reports, stale, zone],
   );
 
   const counts = useMemo(() => {
@@ -66,6 +66,7 @@ export function AlertsTab({ onOpen }: { onOpen: (id: string) => void }) {
         <button
           type="button"
           onClick={onBriefing}
+          disabled={stale && !playing}
           className={`relative flex w-full items-center gap-4 overflow-hidden rounded-2xl border p-4 text-left transition active:scale-[0.99] ${
             playing ? "border-amber-400/70 bg-amber-400/10" : "border-emerald-400/40 bg-gradient-to-br from-emerald-500/15 to-white/[0.02]"
           }`}

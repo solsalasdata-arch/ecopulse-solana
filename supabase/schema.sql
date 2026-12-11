@@ -28,16 +28,8 @@ create index if not exists reports_sha256_idx on public.reports (image_sha256);
 
 alter table public.reports enable row level security;
 
--- Dataset abierto: lectura pública (necesaria también para Realtime con la anon key).
-drop policy if exists "reports are public" on public.reports;
-create policy "reports are public" on public.reports for select using (true);
-
--- Las API routes escriben con SUPABASE_SERVICE_ROLE_KEY (bypassa RLS).
-
--- Realtime: publicar la tabla.
-do $$ begin
-  alter publication supabase_realtime add table public.reports;
-exception when duplicate_object then null; end $$;
+-- Las API routes leen y escriben con SUPABASE_SERVICE_ROLE_KEY (bypassa RLS).
+grant select, insert, update on public.reports to service_role;
 
 -- Bucket público para las fotos.
 insert into storage.buckets (id, name, public)

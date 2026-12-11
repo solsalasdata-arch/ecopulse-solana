@@ -199,7 +199,7 @@ export async function verifyReport(i: VerifyInput): Promise<VerifyResult> {
     discarded: [],
   });
 
-  const apiKey = process.env.FIRECRAWL_API_KEY;
+  const apiKey = process.env.ECOPULSE_DEMO_MODE === "1" ? undefined : process.env.FIRECRAWL_API_KEY;
   if (!apiKey) return heuristicResult();
 
   try {

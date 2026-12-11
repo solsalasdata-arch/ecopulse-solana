@@ -9,6 +9,8 @@ import {
   TransactionInstruction,
 } from "@solana/web3.js";
 import { MEMO_PROGRAM_ID, REWARD_LAMPORTS } from "../config";
+import { matchesAnchorMemo, type anchorMemo } from "../anchor-memo";
+import type { Category } from "../types";
 import devnet from "../devnet.json";
 import { ApiError } from "./http";
 
@@ -17,6 +19,7 @@ const MIN_FEE_BUFFER = 1_000_000;
 
 /** Accepts the secret key as a JSON byte array ("[12,34,...]") or a base58 string. */
 export function getTreasury(): Keypair | null {
+  if (process.env.ECOPULSE_DEMO_MODE === "1") return null;
   if (cached !== undefined) return cached;
   const raw = process.env.SOLANA_TREASURY_SECRET_KEY?.trim();
   if (!raw) return (cached = null);
@@ -52,14 +55,6 @@ export function parsePublicKey(v: unknown): PublicKey | null {
   }
 }
 
-export interface AnchorPayload {
-  app: "EcoPulse";
-  id: string;
-  cat: string;
-  sha256: string;
-  score: number;
-}
-
 /** True when the treasury can pay the reward plus fees. */
 export async function getTreasuryStatus() {
   const treasury = getTreasury();
@@ -73,7 +68,7 @@ export async function getTreasuryStatus() {
  * Verifies a reporter-paid anchor: the tx must be confirmed without error, signed by the
  * reporter wallet and carry an EcoPulse memo with this report's id and SHA-256.
  */
-export async function verifySelfAnchor(signature: string, expected: { id: string; sha256: string; wallet: string }) {
+export async function verifySelfAnchor(signature: string, expected: { id: string; category: Category; sha256: string; wallet: string }) {
   const connection = await getDevnetConnection();
   let tx = null;
   for (let attempt = 0; attempt < 5 && !tx; attempt++) {
@@ -88,17 +83,17 @@ export async function verifySelfAnchor(signature: string, expected: { id: string
     .filter((ix) => ix.programId.toBase58() === MEMO_PROGRAM_ID && "parsed" in ix)
     .map((ix) => {
       try {
-        return JSON.parse(String((ix as { parsed: unknown }).parsed)) as Partial<AnchorPayload>;
+        return JSON.parse(String((ix as { parsed: unknown }).parsed)) as unknown;
       } catch {
         return null;
       }
     })
-    .find((m) => m?.app === "EcoPulse" && m.id === expected.id && m.sha256 === expected.sha256);
+    .find((m) => matchesAnchorMemo(m, expected));
   if (!memo) throw new Error("El memo no coincide con el reporte");
   return memo;
 }
 
-export async function prepareTreasuryAnchor(connection: Connection, memo: AnchorPayload, recipient: PublicKey) {
+export async function prepareTreasuryAnchor(connection: Connection, memo: ReturnType<typeof anchorMemo>, recipient: PublicKey) {
   const treasury = getTreasury();
   if (!treasury) throw new ApiError(503, "Tesorería no configurada");
   if (recipient.equals(treasury.publicKey)) throw new ApiError(403, "El destinatario no puede ser la tesorería");

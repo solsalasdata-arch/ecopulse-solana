@@ -7,10 +7,11 @@ let client: SupabaseClient | null | undefined;
 
 export function getSupabase(): SupabaseClient | null {
   if (client !== undefined) return client;
+  if (process.env.ECOPULSE_DEMO_MODE === "1") return (client = null);
   const url = normalizeSupabaseUrl(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!process.env.SUPABASE_URL && !process.env.NEXT_PUBLIC_SUPABASE_URL && !key && !process.env.SOLANA_TREASURY_SECRET_KEY) {
-    if (process.env.VERCEL_ENV === "production" && process.env.ECOPULSE_DEMO_MODE !== "1") {
+    if (process.env.NODE_ENV === "production") {
       throw new ApiError(503, "Configurá Supabase o habilitá explícitamente el modo demo");
     }
     return (client = null);

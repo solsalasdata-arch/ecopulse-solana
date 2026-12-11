@@ -30,7 +30,7 @@ async function synthesize(req: Request) {
   }
   if (!text) return jsonError(400, "Texto requerido");
 
-  const apiKey = process.env.ELEVENLABS_API_KEY;
+  const apiKey = process.env.ECOPULSE_DEMO_MODE === "1" ? undefined : process.env.ELEVENLABS_API_KEY;
   if (!apiKey) return NextResponse.json({ ok: false, engine: "browser", text, error: "ElevenLabs no configurado" });
 
   try {

@@ -14,11 +14,12 @@ import { CategoryBadge, SeverityBadge, Spinner, TrustScore, Waveform } from "./u
 
 export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose: () => void }) {
   const { address, connectDemo, balance, sendMemo, signMessage } = useWallet();
-  const { confirm, anchor, anchorStates, treasury } = useReports();
+  const { confirm, anchor, anchorStates, hasPendingAnchor, treasury } = useReports();
   const toast = useToast();
   const { t, lang } = useLang();
   const [confirming, setConfirming] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [photo, setPhoto] = useState<{ id: string; url: string } | null>(null);
   const anchorState = anchorStates[r.id]?.status;
 
   useEffect(() => () => stopSpeech(), []);
@@ -27,11 +28,24 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
     setPlaying(false);
   }, [r.id]);
 
+  useEffect(() => {
+    if (r.imageUrl) return;
+    const request = new AbortController();
+    fetch(`/api/reports/${encodeURIComponent(r.id)}`, { signal: request.signal })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => { if (typeof data?.imageUrl === "string") setPhoto({ id: r.id, url: data.imageUrl }); })
+      .catch(() => undefined);
+    return () => request.abort();
+  }, [r.id, r.imageUrl]);
+
+  const imageUrl = r.imageUrl ?? (photo?.id === r.id ? photo.url : null);
+
   const alreadyConfirmed = !!address && r.confirmedBy.includes(address);
   const isOwn = !!address && r.walletAddress === address;
   const eligible = r.photoVerified && r.status === "verified";
   const selfAnchor = !(treasury?.funded && eligible) && isOwn && (balance ?? 0) >= MIN_SELF_ANCHOR_SOL;
-  const anchorBlocked = !isOwn || (!(treasury?.configured && eligible) && !selfAnchor);
+  const recoveringAnchor = !!address && isOwn && hasPendingAnchor(r.id, address);
+  const anchorBlocked = !isOwn || (!recoveringAnchor && !(treasury?.configured && eligible) && !selfAnchor);
 
   const onConfirm = async () => {
     const wallet = address ?? connectDemo();
@@ -73,9 +87,9 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
         <button type="button" onClick={onClose} aria-label={t.app.sheet.close} className="h-1.5 w-12 rounded-full bg-white/20" />
       </div>
       <div className="px-4 pb-5">
-        {r.imageUrl && (
+        {imageUrl && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={r.imageUrl} alt={r.title} className="mb-3 aspect-video w-full rounded-2xl border border-slate-800 object-cover" />
+          <img src={imageUrl} alt={r.title} className="mb-3 aspect-video w-full rounded-2xl border border-slate-800 object-cover" />
         )}
         <div className="flex flex-wrap items-center gap-2">
           <CategoryBadge category={r.category} />

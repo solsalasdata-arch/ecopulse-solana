@@ -23,8 +23,8 @@ function MapLoading() {
 }
 
 export function MapTab({ focusId, onFocusHandled, active }: { focusId: string | null; onFocusHandled: () => void; active: boolean }) {
-  const { reports, backend, live } = useReports();
-  const { t } = useLang();
+  const { reports, backend, stale, updatedAt } = useReports();
+  const { t, lang } = useLang();
   const [basemap, setBasemap] = useState<BasemapKey>("dark");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<Set<Category>>(new Set(CATEGORY_KEYS));
@@ -80,12 +80,19 @@ export function MapTab({ focusId, onFocusHandled, active }: { focusId: string | 
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <DevnetBadge />
               <span className="text-[10px] uppercase tracking-[0.16em] text-zinc-400">
-                {t.app.events(visible.length)}{backend ? ` · ${backend === "supabase" ? (live ? t.app.realtime : t.app.supabase) : t.app.localDemo}` : ""}
+                {t.app.events(visible.length)}{backend ? ` · ${backend === "supabase" ? t.app.supabase : t.app.localDemo}` : ""}
               </span>
             </div>
           </div>
           <WalletChip />
         </div>
+        {stale && (
+          <p role="status" className="mt-2 rounded-lg bg-slate-950/90 p-2 text-xs text-amber-200">
+            {lang === "es" ? "No se pudo actualizar." : "Could not refresh."}{" "}
+            {updatedAt !== null && (lang === "es" ? "Última actualización: " : "Last updated: ")}
+            {updatedAt !== null && new Date(updatedAt).toLocaleTimeString(lang)}
+          </p>
+        )}
         <div className="no-scrollbar pointer-events-auto mt-3 flex gap-2 overflow-x-auto">
           {CATEGORY_KEYS.map((c) => {
             const on = filter.has(c);

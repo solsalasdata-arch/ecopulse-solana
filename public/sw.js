@@ -1,4 +1,4 @@
-const CACHE = "ecopulse-v3";
+const CACHE = "ecopulse-v4";
 const SHELL = ["/", "/app", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/seed/fire.svg", "/seed/frost.svg", "/seed/drought.svg", "/seed/flood.svg"];
 
 self.addEventListener("install", (e) => {
@@ -7,17 +7,17 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("ecopulse-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== "GET" || url.pathname.startsWith("/api/")) return;
+  if (req.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
 
-  // Map tiles + static assets: cache-first. Pages: network-first with offline fallback.
-  if (url.hostname === "server.arcgisonline.com" || url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/seed/")) {
+  // Static assets: cache-first. Pages: network-first with offline fallback.
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/seed/")) {
     e.respondWith(
       caches.match(req).then(
         (hit) =>
