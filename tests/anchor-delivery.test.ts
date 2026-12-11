@@ -67,3 +67,15 @@ test("reconciliation never sends an expired or already-finalized reservation", a
   status = null;
   assert.equal(await deliverAnchor(rpc, anchor), "expired");
 });
+
+test("sponsored reconciliation checks history again after detecting an expired blockhash", async () => {
+  let lookups = 0;
+  const rpc = {
+    getSignatureStatuses: async () => ({ context: { slot: 1 }, value: [lookups++ === 0 ? null : finalized] }),
+    getBlockHeight: async () => 101,
+    sendRawTransaction: async () => { assert.fail("must not broadcast"); },
+    confirmTransaction: (async () => { assert.fail("must not confirm again"); }) as Connection["confirmTransaction"],
+  } satisfies Parameters<typeof deliverAnchor>[0];
+  assert.equal(await deliverAnchor(rpc, anchor), "finalized");
+  assert.equal(lookups, 2);
+});

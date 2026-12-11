@@ -19,9 +19,13 @@ export async function isExpiredSelfAnchor(
 }
 
 export async function deliverAnchor(rpc: AnchorRpc, anchor: PreparedAnchor) {
-  const status = (await rpc.getSignatureStatuses([anchor.signature], { searchTransactionHistory: true })).value[0];
+  const lookup = async () => (await rpc.getSignatureStatuses([anchor.signature], { searchTransactionHistory: true })).value[0];
+  let status = await lookup();
+  if (!status && await rpc.getBlockHeight("finalized") > anchor.last_valid_block_height) {
+    status = await lookup();
+    if (!status) return "expired";
+  }
   if (status?.confirmationStatus === "finalized") return status.err ? "failed" : "finalized";
-  if (!status && await rpc.getBlockHeight("finalized") > anchor.last_valid_block_height) return "expired";
 
   const strategy = {
     signature: anchor.signature,

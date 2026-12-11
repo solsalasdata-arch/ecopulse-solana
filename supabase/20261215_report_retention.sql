@@ -1,5 +1,9 @@
 begin;
 
+alter table public.treasury_anchors drop constraint if exists treasury_anchors_state_check;
+alter table public.treasury_anchors add constraint treasury_anchors_state_check
+  check (state in ('prepared', 'finalized', 'failed', 'expired'));
+
 create index if not exists reports_photo_expiry_idx on public.reports (created_at) where image_url is not null;
 
 create table if not exists public.report_photo_removals (
@@ -94,9 +98,36 @@ begin
 end;
 $$;
 
+create or replace function public.close_eco_anchor(p_report uuid, p_signature text, p_state text)
+returns void language sql set search_path = '' as $$
+  update public.treasury_anchors set state = p_state
+  where report_id = p_report and signature = p_signature and state = 'prepared' and p_state in ('failed', 'expired');
+$$;
+
+create or replace function public.finish_eco_anchor(p_report uuid, p_signature text, p_url text, p_lamports bigint)
+returns void language plpgsql set search_path = '' as $$
+declare
+  report public.reports%rowtype;
+  anchor public.treasury_anchors%rowtype;
+begin
+  select * into report from public.reports where id = p_report for update;
+  if not found or report.deleted_at is not null or report.tx_signature is not null then return; end if;
+  select * into anchor from public.treasury_anchors where report_id = p_report for update;
+  if found then
+    if anchor.state <> 'prepared' or anchor.signature <> p_signature or anchor.reward_lamports <> p_lamports then return; end if;
+    update public.treasury_anchors set state = 'finalized' where report_id = p_report;
+  elsif p_lamports <> 0 then
+    return;
+  end if;
+  update public.reports set tx_signature = p_signature, explorer_url = p_url,
+    reward_sol = p_lamports / 1000000000.0
+  where id = p_report;
+end;
+$$;
+
 revoke all on function public.queue_eco_photo(uuid, text), public.delete_eco_report(uuid, text),
-  public.retire_eco_photos() from public, anon, authenticated;
+  public.retire_eco_photos(), public.close_eco_anchor(uuid, text, text) from public, anon, authenticated;
 grant execute on function public.queue_eco_photo(uuid, text), public.delete_eco_report(uuid, text),
-  public.retire_eco_photos() to service_role;
+  public.retire_eco_photos(), public.close_eco_anchor(uuid, text, text) to service_role;
 
 commit;

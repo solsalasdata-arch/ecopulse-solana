@@ -52,5 +52,20 @@ begin
   if not exists (select from public.reserve_eco_anchor(expired, 'owner', 'retired-photo-test', 'bytes', 'block', 100, 5000000)) then
     raise exception 'a report with verified evidence and a retired photo lost sponsorship eligibility';
   end if;
+  perform public.close_eco_anchor(expired, 'wrong-signature', 'failed');
+  if not exists (select from public.treasury_anchors where report_id = expired and state = 'prepared') then
+    raise exception 'the wrong signature closed a prepared reservation';
+  end if;
+  perform public.close_eco_anchor(expired, 'retired-photo-test', 'expired');
+  if (select signature from public.reserve_eco_anchor(expired, 'owner', 'replacement', 'bytes', 'block', 101, 5000000))
+      is distinct from 'retired-photo-test' then
+    raise exception 'a closed reservation allowed a replacement';
+  end if;
+  perform public.finish_eco_anchor(expired, 'retired-photo-test', '/wrong', 5000000);
+  if not exists (select from public.treasury_anchors where report_id = expired and state = 'expired')
+     or exists (select from public.reports where id = expired and tx_signature is not null)
+     or not public.delete_eco_report(expired, 'owner') then
+    raise exception 'an expired reservation was finalized or still blocked deletion';
+  end if;
 end $$;
 rollback;
