@@ -16,7 +16,7 @@ function hoursAgo(h: number) {
   return new Date(Date.now() - h * 3_600_000).toISOString();
 }
 
-type SeedDef = Omit<EcoReport, "imageUrl" | "sha256" | "walletAddress" | "confirmedBy" | "source" | "createdAt" | "signature" | "explorerUrl" | "rewardLamports" | "verificationSummary" | "verificationSource" | "status"> & { hours: number };
+type SeedDef = Omit<EcoReport, "imageUrl" | "photoVerified" | "sha256" | "walletAddress" | "confirmedBy" | "source" | "createdAt" | "signature" | "explorerUrl" | "rewardLamports" | "verificationSummary" | "verificationSource" | "status"> & { hours: number };
 
 const defs: SeedDef[] = [
   {
@@ -195,6 +195,7 @@ export function buildSeedReports(): EcoReport[] {
   return defs.map(({ hours, ...d }) => ({
     ...d,
     imageUrl: `/seed/photos/${PHOTOS[d.id.slice(-12)].file}`,
+    photoVerified: false,
     sha256: PHOTOS[d.id.slice(-12)].sha256,
     walletAddress: null,
     verificationSummary: OFFICIAL[d.category].summary,

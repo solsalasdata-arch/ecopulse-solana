@@ -2,7 +2,10 @@ import "server-only";
 import { CATEGORIES } from "../categories";
 import { buildSeedReports, isSeedId } from "../seed";
 import { TREASURY_PUBLIC_KEY } from "../config";
+import { approximateCoordinate } from "../report-location";
+import { bumpTrustScore } from "../trust";
 import type { EcoReport, ReportStatus } from "../types";
+import { ApiError } from "./http";
 import { getSupabase, SUPABASE_BUCKET } from "./supabase";
 
 export type StorageBackend = "supabase" | "memory";
@@ -17,8 +20,10 @@ type Row = {
   description: string | null;
   lat: number;
   lng: number;
+  gps_accuracy: number | null;
   location_name: string | null;
   image_url: string | null;
+  photo_verified: boolean;
   image_sha256: string;
   wallet_address: string;
   trust_score: number;
@@ -26,6 +31,7 @@ type Row = {
   verification_source: string | null;
   status: string | null;
   confirmations: number | null;
+  confirmed_by: string[] | null;
   reward_sol: number | null;
   tx_signature: string | null;
   explorer_url: string | null;
@@ -42,8 +48,10 @@ function toRow(r: EcoReport): Row {
     description: r.description,
     lat: r.lat,
     lng: r.lng,
+    gps_accuracy: r.gpsAccuracy,
     location_name: r.locationName,
     image_url: r.imageUrl,
+    photo_verified: r.photoVerified,
     image_sha256: r.sha256,
     // Column is NOT NULL: network seeds are attributed to the treasury.
     wallet_address: r.walletAddress ?? TREASURY_PUBLIC_KEY,
@@ -52,6 +60,7 @@ function toRow(r: EcoReport): Row {
     verification_source: r.verificationSource,
     status: r.status,
     confirmations: r.confirmations,
+    confirmed_by: r.confirmedBy,
     reward_sol: r.rewardLamports / 1e9,
     tx_signature: r.signature,
     explorer_url: r.explorerUrl,
@@ -80,18 +89,23 @@ function memory(): Map<string, EcoReport> {
 function fromRow(row: Row): EcoReport {
   const category = (row.category in CATEGORIES ? row.category : "fire") as EcoReport["category"];
   const extra = memory().get(row.id) ?? seeds().get(row.id);
-  const locationName = row.location_name || `${Number(row.lat).toFixed(3)}, ${Number(row.lng).toFixed(3)}`;
+  const lat = isSeedId(row.id) ? Number(row.lat) : approximateCoordinate(Number(row.lat));
+  const lng = isSeedId(row.id) ? Number(row.lng) : approximateCoordinate(Number(row.lng));
+  const locationName = row.location_name && !/^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/.test(row.location_name)
+    ? row.location_name : `${lat}, ${lng}`;
   const signature = row.tx_signature;
+  const gpsAccuracy = row.gps_accuracy ?? extra?.gpsAccuracy ?? null;
   return {
     id: row.id,
     category,
     severity: row.severity as EcoReport["severity"],
     title: extra?.title ?? `${CATEGORIES[category].label} en ${locationName.split(/[,(]/)[0].trim()}`,
     description: row.description ?? "",
-    lat: Number(row.lat),
-    lng: Number(row.lng),
+    lat,
+    lng,
     locationName,
     imageUrl: row.image_url,
+    photoVerified: row.photo_verified,
     sha256: row.image_sha256,
     walletAddress: isSeedId(row.id) && row.wallet_address === TREASURY_PUBLIC_KEY ? null : row.wallet_address,
     trustScore: Number(row.trust_score ?? 0),
@@ -99,9 +113,12 @@ function fromRow(row: Row): EcoReport {
     verificationSource: row.verification_source,
     status: STATUSES.includes(row.status as ReportStatus) ? (row.status as ReportStatus) : signature ? "anchored" : "pending",
     confirmations: Number(row.confirmations ?? 0),
-    confirmedBy: extra?.confirmedBy ?? [],
-    gpsAccuracy: extra?.gpsAccuracy ?? null,
-    metrics: extra?.metrics ?? [{ label: "Evidencia", value: row.image_url ? "Foto + SHA-256" : "Solo hash" }],
+    confirmedBy: row.confirmed_by ?? [],
+    gpsAccuracy,
+    metrics: extra?.metrics ?? [
+      ...(gpsAccuracy == null ? [] : [{ label: "Precisión GPS", value: `±${gpsAccuracy} m` }]),
+      { label: "Evidencia", value: row.image_url ? "Foto + SHA-256" : "Solo hash" },
+    ],
     source: isSeedId(row.id) ? "seed" : "citizen",
     createdAt: row.created_at,
     signature,
@@ -110,38 +127,25 @@ function fromRow(row: Row): EcoReport {
   };
 }
 
-function warn(op: string, err: unknown) {
-  const msg = err && typeof err === "object" && "message" in err ? (err as { message: string }).message : String(err);
-  console.warn(`[EcoPulse] Supabase ${op} falló, usando memoria:`, msg);
-}
-
 async function ensureSupabaseSeed() {
   const sb = getSupabase();
   if (!sb || g.__ecopulseSupabaseSeeded) return;
   const { count, error } = await sb.from(TABLE).select("id", { count: "exact", head: true });
   if (error) throw error;
   if (!count) {
-    const { error: insErr } = await sb.from(TABLE).upsert(Array.from(seeds().values()).map(toRow));
+    const { error: insErr } = await sb.from(TABLE).upsert(Array.from(seeds().values()).map(toRow), { ignoreDuplicates: true });
     if (insErr) throw insErr;
   }
   g.__ecopulseSupabaseSeeded = true;
 }
 
-export function storageBackend(): StorageBackend {
-  return getSupabase() ? "supabase" : "memory";
-}
-
 export async function listReports(): Promise<{ reports: EcoReport[]; backend: StorageBackend }> {
   const sb = getSupabase();
   if (sb) {
-    try {
-      await ensureSupabaseSeed();
-      const { data, error } = await sb.from(TABLE).select("*").order("created_at", { ascending: false }).limit(500);
-      if (error) throw error;
-      return { reports: (data as Row[]).map(fromRow), backend: "supabase" };
-    } catch (e) {
-      warn("select", e);
-    }
+    await ensureSupabaseSeed();
+    const { data, error } = await sb.from(TABLE).select("*").order("created_at", { ascending: false }).limit(500);
+    if (error) throw error;
+    return { reports: (data as Row[]).map(fromRow), backend: "supabase" };
   }
   const reports = Array.from(memory().values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return { reports, backend: "memory" };
@@ -150,13 +154,9 @@ export async function listReports(): Promise<{ reports: EcoReport[]; backend: St
 export async function getReport(id: string): Promise<EcoReport | null> {
   const sb = getSupabase();
   if (sb) {
-    try {
-      const { data, error } = await sb.from(TABLE).select("*").eq("id", id).maybeSingle();
-      if (error) throw error;
-      if (data) return fromRow(data as Row);
-    } catch (e) {
-      warn("get", e);
-    }
+    const { data, error } = await sb.from(TABLE).select("*").eq("id", id).maybeSingle();
+    if (error) throw error;
+    return data ? fromRow(data as Row) : null;
   }
   return memory().get(id) ?? null;
 }
@@ -164,50 +164,76 @@ export async function getReport(id: string): Promise<EcoReport | null> {
 export async function findCitizenReportByHash(sha256: string): Promise<EcoReport | null> {
   const sb = getSupabase();
   if (sb) {
-    try {
-      const { data, error } = await sb.from(TABLE).select("*").eq("image_sha256", sha256).limit(5);
-      if (error) throw error;
-      const hit = (data as Row[] | null)?.find((row) => !isSeedId(row.id));
-      return hit ? fromRow(hit) : null;
-    } catch (e) {
-      warn("hash lookup", e);
-    }
+    const { data, error } = await sb.from(TABLE).select("*").eq("image_sha256", sha256).eq("photo_verified", true).maybeSingle();
+    if (error) throw error;
+    return data ? fromRow(data as Row) : null;
   }
   return Array.from(memory().values()).find((r) => r.source === "citizen" && r.sha256 === sha256) ?? null;
 }
 
-export async function saveReport(report: EcoReport): Promise<StorageBackend> {
-  memory().set(report.id, report);
+export async function createReport(report: EcoReport): Promise<StorageBackend | null> {
   const sb = getSupabase();
   if (sb) {
-    try {
-      const { error } = await sb.from(TABLE).upsert(toRow(report));
-      if (error) throw error;
-      return "supabase";
-    } catch (e) {
-      warn("upsert", e);
-    }
+    const { error } = await sb.from(TABLE).insert(toRow(report));
+    if (error?.code === "23505") return null;
+    if (error) throw error;
+    return "supabase";
   }
+  if (Array.from(memory().values()).some((entry) => entry.photoVerified && entry.sha256 === report.sha256)) return null;
+  memory().set(report.id, report);
   return "memory";
 }
 
-/** Uploads a data URL image to the public Supabase bucket. Returns its public URL, or the data URL as fallback. */
-export async function storeImage(id: string, dataUrl: string): Promise<string> {
+export async function confirmReport(id: string, address: string) {
   const sb = getSupabase();
-  const match = /^data:(image\/[a-z+.-]+);base64,(.+)$/i.exec(dataUrl);
-  if (!sb || !match) return dataUrl;
-  try {
-    const [, mime, b64] = match;
-    const ext = mime.split("/")[1].replace("jpeg", "jpg").replace("+xml", "");
-    const path = `${new Date().toISOString().slice(0, 10)}/${id}.${ext}`;
-    const { error } = await sb.storage.from(SUPABASE_BUCKET).upload(path, Buffer.from(b64, "base64"), {
-      contentType: mime,
-      upsert: true,
-    });
+  if (sb) {
+    const { data, error } = await sb.rpc("confirm_eco_report", { p_report: id, p_wallet: address }).maybeSingle();
     if (error) throw error;
-    return sb.storage.from(SUPABASE_BUCKET).getPublicUrl(path).data.publicUrl;
-  } catch (e) {
-    warn("storage upload", e);
-    return dataUrl;
+    if (!data) throw new ApiError(409, "No podés confirmar tu propio reporte o ya lo confirmaste");
+    return fromRow(data as Row);
   }
+  const report = memory().get(id);
+  if (!report) throw new ApiError(404, "Reporte no encontrado");
+  if (report.walletAddress === address || report.confirmedBy.includes(address)) {
+    throw new ApiError(409, "No podés confirmar tu propio reporte o ya lo confirmaste");
+  }
+  const confirmations = report.confirmations + 1;
+  const trustScore = bumpTrustScore(report.trustScore, confirmations);
+  const status = report.status === "pending" && trustScore >= 70 ? "verified" : report.status;
+  const updated = { ...report, confirmations, trustScore, status, confirmedBy: [...report.confirmedBy, address] } satisfies EcoReport;
+  memory().set(id, updated);
+  return updated;
+}
+
+export async function finishAnchor(id: string, signature: string, explorerUrl: string, rewardLamports: number) {
+  const sb = getSupabase();
+  if (sb) {
+    const { error } = await sb.rpc("finish_eco_anchor", { p_report: id, p_signature: signature, p_url: explorerUrl, p_lamports: rewardLamports });
+    if (error) throw error;
+    const report = await getReport(id);
+    if (report?.signature !== signature) throw new ApiError(409, "El reporte ya tiene otro anclaje en curso o registrado");
+    return report;
+  }
+  const report = memory().get(id);
+  if (!report) throw new ApiError(404, "Reporte no encontrado");
+  if (report.signature && report.signature !== signature) throw new ApiError(409, "El reporte ya tiene otro anclaje");
+  const updated = { ...report, signature, explorerUrl, rewardLamports, status: "anchored" } satisfies EcoReport;
+  memory().set(id, updated);
+  return updated;
+}
+
+export async function storeImage(id: string, bytes: Buffer) {
+  const sb = getSupabase();
+  if (!sb) return { url: `data:image/jpeg;base64,${bytes.toString("base64")}`, remove: async () => undefined };
+  const bucket = sb.storage.from(SUPABASE_BUCKET);
+  const path = `${new Date().toISOString().slice(0, 10)}/${id}.jpg`;
+  const { error } = await bucket.upload(path, bytes, { contentType: "image/jpeg", upsert: false });
+  if (error) throw error;
+  return {
+    url: bucket.getPublicUrl(path).data.publicUrl,
+    remove: async () => {
+      const { error } = await bucket.remove([path]);
+      if (error) console.warn("[EcoPulse] No se pudo limpiar una foto duplicada");
+    },
+  };
 }

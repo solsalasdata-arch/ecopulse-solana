@@ -72,7 +72,7 @@ function heuristic(i: VerifyInput) {
 
   if (i.sha256 && /^[a-f0-9]{64}$/i.test(i.sha256)) {
     score += 10;
-    notes.push("hash SHA-256 íntegro");
+    notes.push(i.hasPhoto ? "SHA-256 de la foto publicada" : "formato SHA-256 válido");
   }
   if (i.hasPhoto) score += 10;
   if (i.gpsAccuracy != null) score += i.gpsAccuracy <= 25 ? 12 : i.gpsAccuracy <= 100 ? 8 : 3;

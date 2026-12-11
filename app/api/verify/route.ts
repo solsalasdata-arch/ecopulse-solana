@@ -1,17 +1,22 @@
 import { NextResponse } from "next/server";
 import { isCategory } from "@/lib/categories";
-import { jsonError } from "@/lib/server/http";
+import { apiResponse, jsonError, readJson } from "@/lib/server/http";
+import { rateLimit } from "@/lib/server/rate-limit";
 import { verifyReport } from "@/lib/server/verify";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function POST(req: Request) {
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body) return jsonError(400, "JSON inválido");
+export function POST(req: Request) {
+  return apiResponse(() => verifyRequest(req));
+}
+
+async function verifyRequest(req: Request) {
+  await rateLimit(req, "verify");
+  const body = await readJson(req);
   const { category, location_name, description, lat, lng, sha256 } = body;
   if (!isCategory(category)) return jsonError(400, "Categoría inválida");
-  if (typeof lat !== "number" || typeof lng !== "number" || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+  if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
     return jsonError(400, "Coordenadas inválidas");
   }
   const result = await verifyReport({

@@ -1,7 +1,9 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import bs58 from "bs58";
 import type { EcoReport, NewReportInput } from "../types";
+import { challengeMessage, type SignMessage, type WalletAction, type WalletChallenge } from "../wallet-proof";
 import { getRealtimeClient } from "./realtime";
 
 export type AnchorState = { status: "idle" | "pending" | "done" | "error"; message?: string };
@@ -15,10 +17,10 @@ interface ReportsState {
   treasury: { configured: boolean; funded: boolean; address: string | null } | null;
   anchorStates: Record<string, AnchorState>;
   refresh: () => Promise<void>;
-  submit: (input: NewReportInput) => Promise<EcoReport>;
-  confirm: (id: string, wallet: string) => Promise<EcoReport>;
+  submit: (input: NewReportInput, signMessage: SignMessage) => Promise<EcoReport>;
+  confirm: (id: string, wallet: string, signMessage: SignMessage) => Promise<EcoReport>;
   /** Treasury pays fee + reward when funded; otherwise `sendMemo` lets the reporter wallet anchor it (no reward). */
-  anchor: (id: string, sendMemo?: (memo: string) => Promise<string>) => Promise<EcoReport>;
+  anchor: (id: string, wallet: string, signMessage: SignMessage, sendMemo?: (memo: string) => Promise<string>) => Promise<EcoReport>;
 }
 
 const Ctx = createContext<ReportsState | null>(null);
@@ -28,6 +30,18 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
   if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
   return data as T;
+}
+
+async function walletProof(action: WalletAction, reportId: string | null, address: string, signMessage: SignMessage) {
+  const { challenge } = await api<{ challenge: WalletChallenge }>("/api/wallet/challenge", {
+    method: "POST",
+    body: JSON.stringify({ action, reportId, walletAddress: address }),
+  });
+  if (challenge.origin !== window.location.origin || challenge.action !== action || challenge.reportId !== reportId || challenge.address !== address) {
+    throw new Error("El desafío no coincide con esta operación");
+  }
+  const signature = await signMessage(new TextEncoder().encode(challengeMessage(challenge)), address);
+  return { nonce: challenge.nonce, signature: bs58.encode(signature) };
 }
 
 export function ReportsProvider({ children }: { children: ReactNode }) {
@@ -40,6 +54,7 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
   const [lastLiveId, setLastLiveId] = useState<string | null>(null);
 
   const reportsRef = useRef<EcoReport[]>([]);
+  const selfSignatures = useRef(new Map<string, string>());
   reportsRef.current = reports;
 
   const upsert = useCallback((r: EcoReport) => {
@@ -94,16 +109,22 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const anchor = useCallback(
-    async (id: string, sendMemo?: (memo: string) => Promise<string>) => {
+    async (id: string, wallet: string, signMessage: SignMessage, sendMemo?: (memo: string) => Promise<string>) => {
       setAnchorStates((s) => ({ ...s, [id]: { status: "pending" } }));
       try {
-        let body: Record<string, string> = { reportId: id };
+        let signature = selfSignatures.current.get(id);
         const r = reportsRef.current.find((x) => x.id === id);
-        if (!treasury?.funded && sendMemo && r) {
+        if (!signature && sendMemo && r &&
+            !(await api<{ reserved: boolean }>(`/api/solana/anchor?reportId=${encodeURIComponent(id)}`)).reserved) {
           const memo = JSON.stringify({ app: "EcoPulse", id: r.id, cat: r.category, sha256: r.sha256, score: r.trustScore });
-          body = { reportId: id, signature: await sendMemo(memo) };
+          signature = await sendMemo(memo);
+          selfSignatures.current.set(id, signature);
         }
+        const body = signature
+          ? { reportId: id, signature }
+          : { reportId: id, proof: await walletProof("report:anchor", id, wallet, signMessage) };
         const data = await api<{ report: EcoReport }>("/api/solana/anchor", { method: "POST", body: JSON.stringify(body) });
+        selfSignatures.current.delete(id);
         upsert(data.report);
         setAnchorStates((s) => ({ ...s, [id]: { status: "done" } }));
         return data.report;
@@ -113,14 +134,15 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
         throw e;
       }
     },
-    [upsert, treasury],
+    [upsert],
   );
 
   const submit = useCallback(
-    async (input: NewReportInput) => {
+    async (input: NewReportInput, signMessage: SignMessage) => {
+      const proof = await walletProof("report:create", null, input.walletAddress, signMessage);
       const data = await api<{ report: EcoReport; backend: "supabase" | "memory" }>("/api/reports", {
         method: "POST",
-        body: JSON.stringify(input),
+        body: JSON.stringify({ ...input, proof }),
       });
       upsert(data.report);
       setBackend(data.backend);
@@ -130,10 +152,11 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
   );
 
   const confirm = useCallback(
-    async (id: string, wallet: string) => {
+    async (id: string, wallet: string, signMessage: SignMessage) => {
+      const proof = await walletProof("report:confirm", id, wallet, signMessage);
       const data = await api<{ report: EcoReport }>(`/api/reports/${encodeURIComponent(id)}/confirm`, {
         method: "POST",
-        body: JSON.stringify({ walletAddress: wallet }),
+        body: JSON.stringify({ walletAddress: wallet, proof }),
       });
       upsert(data.report);
       return data.report;

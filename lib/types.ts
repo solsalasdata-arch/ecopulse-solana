@@ -18,6 +18,7 @@ export interface EcoReport {
   lng: number;
   locationName: string;
   imageUrl: string | null;
+  photoVerified: boolean;
   sha256: string;
   walletAddress: string | null;
   trustScore: number;
@@ -42,7 +43,6 @@ export interface NewReportInput {
   lat: number;
   lng: number;
   gpsAccuracy: number | null;
-  sha256: string;
   walletAddress: string;
   imageDataUrl: string | null;
   locationName?: string;

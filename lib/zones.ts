@@ -11,5 +11,5 @@ export const ZONES = {
 export type Zone = keyof typeof ZONES;
 
 export function isZone(v: unknown): v is Zone {
-  return typeof v === "string" && v in ZONES;
+  return typeof v === "string" && Object.hasOwn(ZONES, v);
 }

@@ -4,11 +4,12 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { createElement, useEffect, useMemo } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MapContainer, Marker, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
+import { Marker, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import type { LucideIcon } from "lucide-react";
 import { CATEGORIES } from "@/lib/categories";
 import { BASEMAPS, type BasemapKey } from "@/lib/tiles";
 import type { EcoReport } from "@/lib/types";
+import { LeafletMap } from "./LeafletMap";
 
 const SIZE = { low: 26, medium: 30, high: 34, critical: 38 } as const;
 /** Pulse speed and intensity grow with severity. */
@@ -50,7 +51,9 @@ export function Basemap({ kind }: { kind: BasemapKey }) {
 function Controller({ focus, active }: { focus: { lat: number; lng: number; key: string } | null; active: boolean }) {
   const map = useMap();
   useEffect(() => {
-    if (active) setTimeout(() => map.invalidateSize(), 50);
+    if (!active) return;
+    const timer = setTimeout(() => map.invalidateSize(), 50);
+    return () => clearTimeout(timer);
   }, [active, map]);
   useEffect(() => {
     if (focus) map.flyTo([focus.lat - 0.04, focus.lng], Math.max(map.getZoom(), 10), { duration: 0.8 });
@@ -94,12 +97,12 @@ export default function MapView({
   );
 
   return (
-    <MapContainer center={[-21.5, -63.5]} zoom={5} minZoom={3} zoomControl={false} className="h-full w-full" worldCopyJump>
+    <LeafletMap center={[-21.5, -63.5]} zoom={5} minZoom={3} zoomControl={false} className="h-full w-full" worldCopyJump>
       <Basemap kind={basemap} />
       <ZoomControl position="bottomright" />
       <Controller focus={focus} active={active} />
       <ClickCatcher onClick={() => onSelect(null)} />
       {markers}
-    </MapContainer>
+    </LeafletMap>
   );
 }

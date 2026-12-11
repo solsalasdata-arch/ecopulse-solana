@@ -58,11 +58,11 @@ export const SEVERITIES: Record<
 export const SEVERITY_KEYS = Object.keys(SEVERITIES) as Severity[];
 
 export function isCategory(v: unknown): v is Category {
-  return typeof v === "string" && v in CATEGORIES;
+  return typeof v === "string" && Object.hasOwn(CATEGORIES, v);
 }
 
 export function isSeverity(v: unknown): v is Severity {
-  return typeof v === "string" && v in SEVERITIES;
+  return typeof v === "string" && Object.hasOwn(SEVERITIES, v);
 }
 
 export function trustTone(score: number) {

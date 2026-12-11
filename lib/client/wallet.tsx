@@ -3,7 +3,9 @@
 import { Buffer } from "buffer";
 import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import nacl from "tweetnacl";
 import { MEMO_PROGRAM_ID, SOLANA_RPC_URL } from "../config";
+import type { SignMessage } from "../wallet-proof";
 
 export type WalletMode = "demo" | "phantom" | "solflare";
 
@@ -13,6 +15,7 @@ interface InjectedProvider {
   publicKey?: { toString(): string } | null;
   connect(opts?: { onlyIfTrusted?: boolean }): Promise<{ publicKey?: { toString(): string } } | boolean | void>;
   disconnect(): Promise<void>;
+  signMessage?(message: Uint8Array, display?: "utf8"): Promise<Uint8Array | { signature: Uint8Array }>;
   signAndSendTransaction?(tx: Transaction): Promise<{ signature: string } | string>;
   signTransaction?(tx: Transaction): Promise<Transaction>;
 }
@@ -40,6 +43,7 @@ interface WalletState {
   resetDemo: () => void;
   refreshBalance: () => Promise<void>;
   requestAirdrop: () => Promise<string>;
+  signMessage: SignMessage;
   /** Signs and sends a SPL Memo paid by the connected wallet; returns the confirmed signature. */
   sendMemo: (memo: string) => Promise<string>;
   hasInjected: { phantom: boolean; solflare: boolean };
@@ -169,6 +173,20 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     return sig;
   }, [address, conn, refreshBalance]);
 
+  const signMessage = useCallback<SignMessage>(async (message, signer) => {
+    if (mode === "phantom" || mode === "solflare") {
+      const provider = getProvider(mode);
+      if (provider?.publicKey?.toString() !== signer || !provider.signMessage) {
+        throw new Error("La wallet conectada no puede firmar este mensaje");
+      }
+      const result = await provider.signMessage(message, "utf8");
+      return result instanceof Uint8Array ? result : result.signature;
+    }
+    const demo = loadOrCreateDemo();
+    if (demo.publicKey.toBase58() !== signer) throw new Error("La wallet cambió");
+    return nacl.sign.detached(message, demo.secretKey);
+  }, [mode]);
+
   const sendMemo = useCallback(
     async (memo: string) => {
       if (!address || !mode) throw new Error("Conectá una wallet");
@@ -233,10 +251,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       resetDemo,
       refreshBalance,
       requestAirdrop,
+      signMessage,
       sendMemo,
       hasInjected,
     }),
-    [mode, address, balance, connecting, error, connectDemo, connectInjected, disconnect, resetDemo, refreshBalance, requestAirdrop, sendMemo, hasInjected],
+    [mode, address, balance, connecting, error, connectDemo, connectInjected, disconnect, resetDemo, refreshBalance, requestAirdrop, signMessage, sendMemo, hasInjected],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
