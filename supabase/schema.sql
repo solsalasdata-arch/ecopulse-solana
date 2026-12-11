@@ -33,9 +33,6 @@ drop policy if exists "reports are public" on public.reports;
 create policy "reports are public" on public.reports for select using (true);
 
 -- Las API routes escriben con SUPABASE_SERVICE_ROLE_KEY (bypassa RLS).
--- Si solo usás la anon key en el servidor, habilitá escritura explícita:
--- create policy "anon insert" on public.reports for insert with check (true);
--- create policy "anon update" on public.reports for update using (true);
 
 -- Realtime: publicar la tabla.
 do $$ begin

@@ -11,6 +11,13 @@ declare
   report_id_under_test constant uuid := '9865d468-b3d7-4066-80f0-0be07f83043b';
   legacy constant uuid := '7dea1e4d-313f-42b1-aeca-ff7ab2283dea';
 begin
+  if has_any_column_privilege('anon', 'public.reports', 'insert, update')
+     or has_any_column_privilege('authenticated', 'public.reports', 'insert, update')
+     or exists (select from pg_policies where schemaname = 'public' and tablename = 'reports'
+                and policyname in ('anon insert', 'anon update')) then
+    raise exception 'client roles can write reports directly';
+  end if;
+
   if has_function_privilege('anon', 'public.reserve_eco_anchor(uuid,text,text,text,text,bigint,bigint)', 'execute')
      or has_table_privilege('anon', 'public.treasury_anchors', 'select') then
     raise exception 'payment journal is public';
