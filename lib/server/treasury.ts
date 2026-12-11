@@ -7,9 +7,10 @@ import {
   SystemProgram,
   Transaction,
   TransactionInstruction,
-  sendAndConfirmTransaction,
 } from "@solana/web3.js";
 import { MEMO_PROGRAM_ID, REWARD_LAMPORTS } from "../config";
+import devnet from "../devnet.json";
+import { ApiError } from "./http";
 
 let cached: Keypair | null | undefined;
 const MIN_FEE_BUFFER = 1_000_000;
@@ -22,20 +23,28 @@ export function getTreasury(): Keypair | null {
   try {
     const bytes = raw.startsWith("[") ? Uint8Array.from(JSON.parse(raw) as number[]) : bs58.decode(raw);
     cached = Keypair.fromSecretKey(bytes);
-  } catch (e) {
-    console.error("[EcoPulse] SOLANA_TREASURY_SECRET_KEY inválida:", e instanceof Error ? e.message : e);
+  } catch {
+    console.error("[EcoPulse] SOLANA_TREASURY_SECRET_KEY inválida");
     cached = null;
   }
   return cached;
 }
 
-export function getConnection() {
+function getConnection() {
   const url = process.env.SOLANA_RPC_URL || process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.devnet.solana.com";
   return new Connection(url, "confirmed");
 }
 
+export async function getDevnetConnection() {
+  const connection = getConnection();
+  if (await connection.getGenesisHash() !== devnet.genesisHash) {
+    throw new ApiError(503, "El RPC de Solana debe apuntar a Devnet");
+  }
+  return connection;
+}
+
 export function parsePublicKey(v: unknown): PublicKey | null {
-  if (typeof v !== "string") return null;
+  if (typeof v !== "string" || v.length < 32 || v.length > 44) return null;
   try {
     return new PublicKey(v);
   } catch {
@@ -55,7 +64,8 @@ export interface AnchorPayload {
 export async function getTreasuryStatus() {
   const treasury = getTreasury();
   if (!treasury) return { configured: false, funded: false, balance: 0 };
-  const balance = await getConnection().getBalance(treasury.publicKey, "confirmed").catch(() => 0);
+  const connection = await getDevnetConnection();
+  const balance = await connection.getBalance(treasury.publicKey, "confirmed");
   return { configured: true, funded: balance >= REWARD_LAMPORTS + MIN_FEE_BUFFER, balance };
 }
 
@@ -64,14 +74,14 @@ export async function getTreasuryStatus() {
  * reporter wallet and carry an EcoPulse memo with this report's id and SHA-256.
  */
 export async function verifySelfAnchor(signature: string, expected: { id: string; sha256: string; wallet: string }) {
-  const connection = getConnection();
+  const connection = await getDevnetConnection();
   let tx = null;
   for (let attempt = 0; attempt < 5 && !tx; attempt++) {
     tx = await connection.getParsedTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
     if (!tx) await new Promise((r) => setTimeout(r, 1500));
   }
   if (!tx) throw new Error("Transacción no encontrada en Devnet");
-  if (tx.meta?.err) throw new Error("La transacción falló on-chain");
+  if (!tx.meta || tx.meta.err) throw new Error("La transacción falló on-chain");
   const signer = tx.transaction.message.accountKeys.find((k) => k.signer && k.pubkey.toBase58() === expected.wallet);
   if (!signer) throw new Error("La transacción no está firmada por la wallet del reporte");
   const memo = tx.transaction.message.instructions
@@ -88,12 +98,13 @@ export async function verifySelfAnchor(signature: string, expected: { id: string
   return memo;
 }
 
-export async function sendAnchorTransaction(memo: AnchorPayload, recipient: PublicKey | null) {
+export async function prepareTreasuryAnchor(connection: Connection, memo: AnchorPayload, recipient: PublicKey) {
   const treasury = getTreasury();
-  if (!treasury) throw new Error("TREASURY_NOT_CONFIGURED");
-  const connection = getConnection();
+  if (!treasury) throw new ApiError(503, "Tesorería no configurada");
+  if (recipient.equals(treasury.publicKey)) throw new ApiError(403, "El destinatario no puede ser la tesorería");
 
-  const tx = new Transaction();
+  const block = await connection.getLatestBlockhash("confirmed");
+  const tx = new Transaction({ feePayer: treasury.publicKey, ...block });
   tx.add(
     new TransactionInstruction({
       programId: new PublicKey(MEMO_PROGRAM_ID),
@@ -102,13 +113,16 @@ export async function sendAnchorTransaction(memo: AnchorPayload, recipient: Publ
     }),
   );
 
-  const rewardLamports = recipient && !recipient.equals(treasury.publicKey) ? REWARD_LAMPORTS : 0;
   const balance = await connection.getBalance(treasury.publicKey, "confirmed");
-  if (balance < rewardLamports + MIN_FEE_BUFFER) throw new Error("TREASURY_UNFUNDED");
-  if (rewardLamports > 0 && recipient) {
-    tx.add(SystemProgram.transfer({ fromPubkey: treasury.publicKey, toPubkey: recipient, lamports: rewardLamports }));
-  }
-
-  const signature = await sendAndConfirmTransaction(connection, tx, [treasury], { commitment: "confirmed" });
-  return { signature, rewardLamports, treasury: treasury.publicKey.toBase58() };
+  if (balance < REWARD_LAMPORTS + MIN_FEE_BUFFER) throw new ApiError(503, "Tesorería sin fondos en Devnet");
+  tx.add(SystemProgram.transfer({ fromPubkey: treasury.publicKey, toPubkey: recipient, lamports: REWARD_LAMPORTS }));
+  tx.sign(treasury);
+  if (!tx.signature) throw new ApiError(503, "No se pudo firmar el pago");
+  return {
+    signature: bs58.encode(tx.signature),
+    transaction_b64: tx.serialize().toString("base64"),
+    blockhash: block.blockhash,
+    last_valid_block_height: block.lastValidBlockHeight,
+    reward_lamports: REWARD_LAMPORTS,
+  };
 }

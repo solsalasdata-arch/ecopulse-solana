@@ -46,10 +46,13 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
     }
   };
 
-  const selfAnchor = !treasury?.funded && (w.balance ?? 0) >= MIN_SELF_ANCHOR_SOL;
-  const onRetry = async (id: string) => {
+  const hasFee = (w.balance ?? 0) >= MIN_SELF_ANCHOR_SOL;
+  const canSponsor = (r: (typeof mine)[number]) => treasury?.funded && r.photoVerified && r.status === "verified";
+  const canRetry = (r: (typeof mine)[number]) => hasFee || (treasury?.configured && r.photoVerified && r.status === "verified");
+  const onRetry = async (report: (typeof mine)[number]) => {
+    if (!w.address) return;
     try {
-      const r = await anchor(id, selfAnchor ? w.sendMemo : undefined);
+      const r = await anchor(report.id, w.address, w.signMessage, !canSponsor(report) && hasFee ? w.sendMemo : undefined);
       toast(r.rewardLamports ? t.app.impact.anchoredT : t.app.impact.anchoredS, "success", r.explorerUrl ?? undefined);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Error", "error");
@@ -162,8 +165,8 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => onRetry(r.id)}
-                        disabled={pending || (!!treasury && !treasury.funded && !selfAnchor)}
+                        onClick={() => onRetry(r)}
+                        disabled={pending || !canRetry(r)}
                         className="flex shrink-0 items-center gap-1 rounded-lg bg-amber-400/10 px-2 py-1 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-400/40 disabled:opacity-50"
                       >
                         {pending ? <Spinner className="h-3 w-3" /> : <Anchor className="h-3 w-3" aria-hidden />} {t.app.impact.anchor}

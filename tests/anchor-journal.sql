@@ -1,0 +1,62 @@
+-- Run after schema.sql and the wallet/evidence/anchor migration on a disposable database.
+begin;
+
+insert into public.reports (id, category, severity, description, lat, lng, image_url, image_sha256, wallet_address, status, photo_verified)
+values
+  ('9865d468-b3d7-4066-80f0-0be07f83043b', 'fire', 'high', 'Test', -25, -65, '/test.jpg', repeat('a', 64), 'author', 'verified', true),
+  ('7dea1e4d-313f-42b1-aeca-ff7ab2283dea', 'fire', 'high', 'Test', -25, -65, '/test.jpg', repeat('b', 64), 'author', 'verified', false);
+
+do $$
+declare
+  report_id_under_test constant uuid := '9865d468-b3d7-4066-80f0-0be07f83043b';
+  legacy constant uuid := '7dea1e4d-313f-42b1-aeca-ff7ab2283dea';
+begin
+  if has_function_privilege('anon', 'public.reserve_eco_anchor(uuid,text,text,text,text,bigint,bigint)', 'execute')
+     or has_table_privilege('anon', 'public.treasury_anchors', 'select') then
+    raise exception 'payment journal is public';
+  end if;
+
+  begin
+    update public.reports set image_sha256 = repeat('a', 64), photo_verified = true where reports.id = legacy;
+    raise exception 'duplicate hash admitted';
+  exception when unique_violation then
+    null;
+  end;
+
+  if exists (select from public.reserve_eco_anchor(report_id_under_test, 'other', 'wrong-owner', 'bytes', 'block', 100, 5000000)) then
+    raise exception 'non-owner reserve allowed';
+  end if;
+  if exists (select from public.reserve_eco_anchor(legacy, 'author', 'legacy', 'bytes', 'block', 100, 5000000)) then
+    raise exception 'legacy photo reserve allowed';
+  end if;
+
+  if (select signature from public.reserve_eco_anchor(report_id_under_test, 'author', 'first', 'first-bytes', 'block', 100, 5000000)) is distinct from 'first'
+     or (select signature from public.reserve_eco_anchor(report_id_under_test, 'author', 'second', 'second-bytes', 'block', 100, 5000000)) is distinct from 'first' then
+    raise exception 'reservation was replaced';
+  end if;
+
+  perform public.finish_eco_anchor(report_id_under_test, 'self-paid', '/wrong', 0);
+  if exists (select from public.reports r where r.id = report_id_under_test and r.tx_signature is not null) then
+    raise exception 'self-paid finalization displaced a reserved payment';
+  end if;
+
+  if not exists (select from public.confirm_eco_report(report_id_under_test, 'voter')) or exists (select from public.confirm_eco_report(report_id_under_test, 'voter')) then
+    raise exception 'confirmation did not deduplicate';
+  end if;
+
+  perform public.finish_eco_anchor(report_id_under_test, 'first', '/final', 5000000);
+  if not exists (select from public.reports r where r.id = report_id_under_test and r.tx_signature = 'first' and r.confirmations = 1)
+     or not exists (select from public.treasury_anchors a where a.report_id = report_id_under_test and a.state = 'finalized') then
+    raise exception 'finalization did not persist atomically';
+  end if;
+
+  if not public.take_api_quota('test', 'one', 100, 1, 2)
+     or public.take_api_quota('test', 'one', 100, 1, 2)
+     or not public.take_api_quota('test', 'two', 100, 1, 2)
+     or public.take_api_quota('test', 'three', 100, 1, 2) then
+    raise exception 'quota did not enforce actor and global limits';
+  end if;
+end;
+$$;
+
+rollback;

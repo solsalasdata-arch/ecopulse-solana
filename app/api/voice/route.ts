@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { buildBriefing } from "@/lib/briefing";
-import { jsonError } from "@/lib/server/http";
+import { apiResponse, jsonError, readJson } from "@/lib/server/http";
+import { rateLimit } from "@/lib/server/rate-limit";
 import { listReports } from "@/lib/server/store";
 import { isZone, ZONES } from "@/lib/zones";
 
@@ -14,8 +15,13 @@ const ELEVEN_TIMEOUT_MS = 15_000;
  * and returns ElevenLabs audio/mpeg when ELEVENLABS_API_KEY is set. Otherwise returns JSON with
  * the text so the client can fall back to the browser's speechSynthesis.
  */
-export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as { zone?: unknown; text?: unknown };
+export function POST(req: Request) {
+  return apiResponse(() => synthesize(req));
+}
+
+async function synthesize(req: Request) {
+  await rateLimit(req, "voice");
+  const body = await readJson(req);
   let text = typeof body.text === "string" ? body.text.trim().slice(0, 600) : "";
   if (!text) {
     const zone = isZone(body.zone) ? body.zone : "all";

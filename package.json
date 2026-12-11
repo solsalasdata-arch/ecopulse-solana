@@ -7,15 +7,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint --ext .ts,.tsx app components lib",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --conditions=react-server --test tests/*.test.ts && tsx --test tests/*.client-test.ts",
     "treasury:generate": "node scripts/generate-treasury.mjs"
   },
   "engines": {
-    "node": ">=18.17"
+    "node": ">=22"
   },
   "dependencies": {
-    "@noble/hashes": "^1.8.0",
+    "@noble/curves": "^1.9.7",
     "@solana/web3.js": "^1.98.4",
     "@supabase/supabase-js": "^2.119.2",
     "bs58": "^6.0.0",
@@ -23,13 +24,18 @@
     "framer-motion": "^11.18.2",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.460.0",
-    "next": "^14.2.33",
+    "next": "^16.5.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-leaflet": "^4.2.1",
     "server-only": "^0.0.1",
+    "sharp": "^0.35.6",
     "topojson-client": "^3.1.0",
+    "tweetnacl": "^1.0.3",
     "world-atlas": "^2.0.2"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2"
   },
   "devDependencies": {
     "@types/d3-geo": "^3.1.1",
@@ -41,9 +47,10 @@
     "@types/topojson-client": "^3.1.5",
     "autoprefixer": "^10.7.1",
     "eslint": "^8.57.1",
-    "eslint-config-next": "^14.2.33",
-    "postcss": "^8.5.34",
+    "eslint-config-next": "^15.5.29",
+    "postcss": "^8.5.35",
     "tailwindcss": "3.4",
+    "tsx": "^4.21.0",
     "typescript": "^5.9.3"
   }
 }

@@ -1,25 +1,42 @@
 import { NextResponse } from "next/server";
 import { explorerTxUrl } from "@/lib/config";
-import { jsonError } from "@/lib/server/http";
-import { getReport, saveReport } from "@/lib/server/store";
-import { getTreasury, getTreasuryStatus, parsePublicKey, sendAnchorTransaction, verifySelfAnchor, type AnchorPayload } from "@/lib/server/treasury";
+import { deliverAnchor } from "@/lib/server/anchor-delivery";
+import { getReservedAnchor, reserveAnchor } from "@/lib/server/anchor-journal";
+import { ApiError, apiResponse, isUuid, jsonError, readJson } from "@/lib/server/http";
+import { rateLimit } from "@/lib/server/rate-limit";
+import { finishAnchor, getReport } from "@/lib/server/store";
+import { getSupabase } from "@/lib/server/supabase";
+import { getDevnetConnection, getTreasury, getTreasuryStatus, parsePublicKey, prepareTreasuryAnchor, verifySelfAnchor, type AnchorPayload } from "@/lib/server/treasury";
+import { authorizeWallet } from "@/lib/server/wallet-auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const inFlight = new Set<string>();
-
-export async function GET() {
-  const treasury = getTreasury();
-  const { configured, funded, balance } = await getTreasuryStatus();
-  return NextResponse.json({ ok: true, configured, funded, balance, treasury: treasury?.publicKey.toBase58() ?? null });
+export function GET(req: Request) {
+  return apiResponse(async () => {
+    await rateLimit(req, "anchorStatus");
+    const reportId = new URL(req.url).searchParams.get("reportId");
+    if (reportId !== null) {
+      if (!isUuid(reportId)) return jsonError(400, "Reporte inválido");
+      const reserved = !!getSupabase() && !!(await getReservedAnchor(reportId));
+      return NextResponse.json({ ok: true, reserved });
+    }
+    const treasury = getTreasury();
+    if (treasury) getSupabase();
+    const { configured, funded, balance } = await getTreasuryStatus();
+    return NextResponse.json({ ok: true, configured, funded, balance, treasury: treasury?.publicKey.toBase58() ?? null });
+  });
 }
 
-export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as { reportId?: unknown; signature?: unknown };
-  if (typeof body.reportId !== "string") return jsonError(400, "reportId requerido");
+export function POST(req: Request) {
+  return apiResponse(() => anchorRequest(req));
+}
 
+async function anchorRequest(req: Request) {
+  await rateLimit(req, "anchor");
+  const body = await readJson(req);
+  if (!isUuid(body.reportId)) return jsonError(400, "reportId inválido");
   const report = await getReport(body.reportId);
   if (!report) return jsonError(404, "Reporte no encontrado");
   if (report.signature) {
@@ -31,33 +48,32 @@ export async function POST(req: Request) {
     try {
       await verifySelfAnchor(body.signature, { id: report.id, sha256: report.sha256, wallet: report.walletAddress });
     } catch (e) {
-      return jsonError(422, e instanceof Error ? e.message : "No se pudo verificar la transacción");
+      if (e instanceof ApiError) throw e;
+      return jsonError(422, "No se pudo verificar la transacción de Devnet");
     }
-    const updated = { ...report, signature: body.signature, explorerUrl: explorerTxUrl(body.signature), rewardLamports: 0, status: "anchored" as const };
-    await saveReport(updated);
+    const updated = await finishAnchor(report.id, body.signature, explorerTxUrl(body.signature), 0);
     return NextResponse.json({ ok: true, selfAnchored: true, signature: body.signature, explorerUrl: updated.explorerUrl, rewardLamports: 0, report: updated });
   }
-  if (!getTreasury()) {
-    return jsonError(503, "Treasury no configurada: definí SOLANA_TREASURY_SECRET_KEY (npm run treasury:generate)");
+  const recipient = parsePublicKey(report.walletAddress);
+  if (!recipient || report.source !== "citizen" || !report.photoVerified || !report.imageUrl || report.status !== "verified") {
+    return jsonError(403, "La recompensa requiere un reporte ciudadano verificado con foto");
   }
-  if (inFlight.has(report.id)) return jsonError(409, "Anclaje en curso");
+  const address = recipient.toBase58();
+  await authorizeWallet(req, address, "report:anchor", report.id, body.proof);
+  if (!getSupabase()) return jsonError(503, "Los pagos requieren almacenamiento persistente");
 
-  inFlight.add(report.id);
-  try {
+  let anchor = await getReservedAnchor(report.id);
+  const rpc = await getDevnetConnection();
+  if (!anchor) {
     const memo: AnchorPayload = { app: "EcoPulse", id: report.id, cat: report.category, sha256: report.sha256, score: report.trustScore };
-    const recipient = parsePublicKey(report.walletAddress);
-    const { signature, rewardLamports } = await sendAnchorTransaction(memo, recipient);
-    const explorerUrl = explorerTxUrl(signature);
-    const updated = { ...report, signature, explorerUrl, rewardLamports, status: "anchored" as const };
-    await saveReport(updated);
-    return NextResponse.json({ ok: true, signature, explorerUrl, rewardLamports, memo, report: updated });
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    console.error("[EcoPulse] anchor error:", msg);
-    const lowFunds = /TREASURY_UNFUNDED|insufficient|0x1\b|debit an account|pay transaction fees|prior credit/i.test(msg);
-    if (lowFunds) return jsonError(503, "Treasury sin fondos en Devnet. Si tu wallet tiene SOL de Devnet, podés anclar pagando solo la comisión (~0.000005 SOL).");
-    return jsonError(502, `Error enviando a Devnet: ${msg.split("\n")[0].slice(0, 160)}`);
-  } finally {
-    inFlight.delete(report.id);
+    anchor = await reserveAnchor(report.id, address, await prepareTreasuryAnchor(rpc, memo, recipient));
   }
+  const outcome = await deliverAnchor(rpc, anchor);
+  if (outcome === "pending") return jsonError(503, "Anclaje pendiente de confirmación; podés reintentar sin duplicar el pago");
+  if (outcome !== "finalized") return jsonError(409, "No se pudo finalizar el pago. El intento quedó reservado para revisión");
+
+  const { signature, reward_lamports: rewardLamports } = anchor;
+  const explorerUrl = explorerTxUrl(signature);
+  const updated = await finishAnchor(report.id, signature, explorerUrl, rewardLamports);
+  return NextResponse.json({ ok: true, signature, explorerUrl, rewardLamports, report: updated });
 }

@@ -1,4 +1,5 @@
 import { CATEGORIES, SEVERITIES } from "../categories";
+import { approximateCoordinate } from "../report-location";
 import type { EcoReport } from "../types";
 
 function download(name: string, content: string, mime: string) {
@@ -12,10 +13,6 @@ function download(name: string, content: string, mime: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-function publicImage(url: string | null) {
-  return url && !url.startsWith("data:") ? url : null;
-}
-
 export function toGeoJSON(reports: EcoReport[]) {
   return {
     type: "FeatureCollection",
@@ -23,7 +20,7 @@ export function toGeoJSON(reports: EcoReport[]) {
     generatedAt: new Date().toISOString(),
     features: reports.map((r) => ({
       type: "Feature",
-      geometry: { type: "Point", coordinates: [r.lng, r.lat] },
+      geometry: { type: "Point", coordinates: [approximateCoordinate(r.lng), approximateCoordinate(r.lat)] },
       properties: {
         id: r.id,
         category: r.category,
@@ -32,19 +29,16 @@ export function toGeoJSON(reports: EcoReport[]) {
         severityLabel: SEVERITIES[r.severity].label,
         title: r.title,
         description: r.description,
-        location: r.locationName,
         trustScore: r.trustScore,
         status: r.status,
         verificationSummary: r.verificationSummary,
         verificationSource: r.verificationSource,
         confirmations: r.confirmations,
         sha256: r.sha256,
-        wallet: r.walletAddress,
         source: r.source,
         createdAt: r.createdAt,
         solanaSignature: r.signature,
         explorerUrl: r.explorerUrl,
-        imageUrl: publicImage(r.imageUrl),
       },
     })),
   };
@@ -56,9 +50,9 @@ function csvCell(v: unknown) {
 }
 
 export function toCSV(reports: EcoReport[]) {
-  const header = ["id", "category", "severity", "title", "description", "location", "lat", "lng", "trust_score", "status", "verification_summary", "verification_source", "confirmations", "sha256", "wallet", "source", "created_at", "solana_signature", "explorer_url"];
+  const header = ["id", "category", "severity", "title", "description", "lat", "lng", "trust_score", "status", "verification_summary", "verification_source", "confirmations", "sha256", "source", "created_at", "solana_signature", "explorer_url"];
   const rows = reports.map((r) =>
-    [r.id, r.category, r.severity, r.title, r.description, r.locationName, r.lat, r.lng, r.trustScore, r.status, r.verificationSummary, r.verificationSource, r.confirmations, r.sha256, r.walletAddress, r.source, r.createdAt, r.signature, r.explorerUrl]
+    [r.id, r.category, r.severity, r.title, r.description, approximateCoordinate(r.lat), approximateCoordinate(r.lng), r.trustScore, r.status, r.verificationSummary, r.verificationSource, r.confirmations, r.sha256, r.source, r.createdAt, r.signature, r.explorerUrl]
       .map(csvCell)
       .join(","),
   );

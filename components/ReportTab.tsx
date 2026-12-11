@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Camera, Check, ExternalLink, Loader2, LocateFixed, Map as MapIcon, ShieldCheck } from "lucide-react";
 import { CATEGORIES, CATEGORY_KEYS, SEVERITIES, SEVERITY_KEYS } from "@/lib/categories";
 import { MIN_SELF_ANCHOR_SOL, REWARD_SOL, shortAddress } from "@/lib/config";
-import { compressImage, sha256File } from "@/lib/client/hash";
+import { compressImage } from "@/lib/client/photo";
 import { useReports } from "@/lib/client/reports";
 import { useToast } from "@/lib/client/toast";
 import { useWallet } from "@/lib/client/wallet";
@@ -22,14 +22,14 @@ type Geo = { lat: number; lng: number; accuracy: number | null; source: "gps" | 
 type Step = "idle" | "saving" | "anchoring" | "done";
 
 export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
-  const { address, mode, connectDemo, balance, sendMemo } = useWallet();
+  const { address, mode, connectDemo, balance, sendMemo, signMessage } = useWallet();
   const { submit, anchor, treasury } = useReports();
   const toast = useToast();
   const { t } = useLang();
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const [photo, setPhoto] = useState<{ preview: string; dataUrl: string; sha256: string; name: string } | null>(null);
-  const [hashing, setHashing] = useState(false);
+  const [photo, setPhoto] = useState<{ preview: string; dataUrl: string; name: string } | null>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [geo, setGeo] = useState<Geo | null>(null);
   const [geoStatus, setGeoStatus] = useState<"locating" | "ok" | "denied" | "unsupported">("locating");
   const [showPicker, setShowPicker] = useState(false);
@@ -74,14 +74,14 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
       toast(t.app.form.notImage, "error");
       return;
     }
-    setHashing(true);
+    setPreparingPhoto(true);
     try {
-      const [sha256, dataUrl] = await Promise.all([sha256File(file), compressImage(file)]);
-      setPhoto({ preview: URL.createObjectURL(file), dataUrl, sha256, name: file.name });
+      const dataUrl = await compressImage(file);
+      setPhoto({ preview: URL.createObjectURL(file), dataUrl, name: file.name });
     } catch (e) {
       toast(e instanceof Error ? e.message : t.app.form.photoFail, "error");
     } finally {
-      setHashing(false);
+      setPreparingPhoto(false);
     }
   };
 
@@ -95,7 +95,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
     if (fileRef.current) fileRef.current.value = "";
   };
 
-  const ready = !!photo && !!geo && !!category && step === "idle";
+  const ready = !!photo && !!geo && !!category && !preparingPhoto && step === "idle";
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,19 +112,25 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
         lat: geo.lat,
         lng: geo.lng,
         gpsAccuracy: geo.source === "gps" ? geo.accuracy : null,
-        sha256: photo.sha256,
         walletAddress: wallet,
         imageDataUrl: photo.dataUrl,
-      });
+      }, signMessage);
     } catch (err) {
       setStep("idle");
       toast(err instanceof Error ? err.message : t.app.form.saveFail, "error");
       return;
     }
 
+    const canSponsor = treasury?.funded && report.status === "verified";
+    const canSelfAnchor = !canSponsor && address === wallet && (balance ?? 0) >= MIN_SELF_ANCHOR_SOL;
+    if (!canSponsor && !canSelfAnchor) {
+      setResult({ report });
+      setStep("done");
+      return;
+    }
     setStep("anchoring");
     try {
-      const anchored = await anchor(report.id, selfAnchor ? sendMemo : undefined);
+      const anchored = await anchor(report.id, wallet, signMessage, canSelfAnchor ? sendMemo : undefined);
       setResult({ report: anchored });
       toast(anchored.rewardLamports ? t.app.form.toastReward(REWARD_SOL) : t.app.form.toastSelf, "success", anchored.explorerUrl ?? undefined);
     } catch (err) {
@@ -139,7 +145,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
       <div className="h-full overflow-y-auto">
         <SectionHeader title={t.app.form.sent} subtitle={t.app.form.sentSub} />
         <div className="space-y-3 p-4">
-          <Stepper hashing={false} hasPhoto step="done" anchored={!!r.signature} />
+          <Stepper preparingPhoto={false} hasPhoto step="done" anchored={!!r.signature} />
           <StepRow done label={t.app.form.hashDone} detail={r.sha256} mono />
           <StepRow done label={t.app.form.saved} detail={`${r.id} · ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}`} mono />
           <StepRow
@@ -214,7 +220,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
             {photo ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={photo.preview} alt={t.app.form.preview} className="absolute inset-0 h-full w-full object-cover" />
-            ) : hashing ? (
+            ) : preparingPhoto ? (
               <Spinner className="h-6 w-6" />
             ) : (
               <>
@@ -226,8 +232,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
           </label>
           {photo && (
             <p className="mt-2 break-all rounded-lg border border-white/[0.06] bg-black/40 px-3 py-2 font-mono text-[11px] text-emerald-300">
-              <span className="text-zinc-500">SHA-256 </span>
-              {photo.sha256}
+              {photo.name}
             </p>
           )}
         </section>
@@ -327,11 +332,13 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
           <p className="text-right text-[11px] text-zinc-500">{description.length}/280</p>
         </section>
 
-        <Stepper hashing={hashing} hasPhoto={!!photo} step={step} />
+        <Stepper preparingPhoto={preparingPhoto} hasPhoto={!!photo} step={step} />
 
+        <p id="public-report-notice" className="text-center text-xs text-zinc-400">{t.app.form.publicNotice}</p>
         <button
           type="submit"
           disabled={!ready}
+          aria-describedby="public-report-notice"
           className="btn-glow flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-emerald-500 px-4 py-4 text-base font-bold text-slate-950 disabled:from-slate-800 disabled:to-slate-800 disabled:text-zinc-500 disabled:shadow-none"
         >
           {step === "saving" && (
@@ -381,11 +388,11 @@ function StepRow({ done, error, label, detail, mono }: { done: boolean; error?: 
   );
 }
 
-function Stepper({ hashing, hasPhoto, step, anchored = false }: { hashing: boolean; hasPhoto: boolean; step: string; anchored?: boolean }) {
+function Stepper({ preparingPhoto, hasPhoto, step, anchored = false }: { preparingPhoto: boolean; hasPhoto: boolean; step: string; anchored?: boolean }) {
   const { t } = useLang();
   const STEPS = t.app.form.steps;
   const state = (i: number): "done" | "active" | "todo" => {
-    if (i === 0) return hashing ? "active" : hasPhoto ? "done" : "todo";
+    if (i === 0) return preparingPhoto ? "active" : hasPhoto ? "done" : "todo";
     if (i === 1) return step === "saving" ? "active" : step === "anchoring" || step === "done" ? "done" : "todo";
     return step === "anchoring" ? "active" : step === "done" && anchored ? "done" : "todo";
   };

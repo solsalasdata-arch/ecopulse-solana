@@ -13,7 +13,7 @@ import type { EcoReport } from "@/lib/types";
 import { CategoryBadge, SeverityBadge, Spinner, TrustScore, Waveform } from "./ui";
 
 export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose: () => void }) {
-  const { address, connectDemo, balance, sendMemo } = useWallet();
+  const { address, connectDemo, balance, sendMemo, signMessage } = useWallet();
   const { confirm, anchor, anchorStates, treasury } = useReports();
   const toast = useToast();
   const { t, lang } = useLang();
@@ -29,14 +29,15 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
 
   const alreadyConfirmed = !!address && r.confirmedBy.includes(address);
   const isOwn = !!address && r.walletAddress === address;
-  const selfAnchor = treasury?.funded === false && isOwn && (balance ?? 0) >= MIN_SELF_ANCHOR_SOL;
-  const anchorBlocked = treasury?.funded === false && !selfAnchor;
+  const eligible = r.photoVerified && r.status === "verified";
+  const selfAnchor = !(treasury?.funded && eligible) && isOwn && (balance ?? 0) >= MIN_SELF_ANCHOR_SOL;
+  const anchorBlocked = !isOwn || (!(treasury?.configured && eligible) && !selfAnchor);
 
   const onConfirm = async () => {
     const wallet = address ?? connectDemo();
     setConfirming(true);
     try {
-      const updated = await confirm(r.id, wallet);
+      const updated = await confirm(r.id, wallet, signMessage);
       toast(t.app.sheet.toastConfirmed(updated.trustScore), "success");
     } catch (e) {
       toast(e instanceof Error ? e.message : t.app.sheet.confirmFail, "error");
@@ -57,8 +58,9 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
   };
 
   const onAnchor = async () => {
+    if (!address || anchorBlocked) return;
     try {
-      const updated = await anchor(r.id, selfAnchor ? sendMemo : undefined);
+      const updated = await anchor(r.id, address, signMessage, selfAnchor ? sendMemo : undefined);
       toast(updated.rewardLamports ? t.app.sheet.anchoredTreasury : t.app.sheet.anchoredSelf, "success", updated.explorerUrl ?? undefined);
     } catch (e) {
       toast(e instanceof Error ? e.message : t.app.sheet.anchorError, "error");
