@@ -6,6 +6,7 @@ import { approximateCoordinate } from "../report-location";
 import { bumpTrustScore } from "../trust";
 import type { EcoReport } from "../types";
 import { ApiError } from "./http";
+import { countCorroborations } from "./report-corroboration";
 import { compareMemoryReports, encodeReportCursor, REPORT_PAGE_SIZE, type ReportCursor } from "./report-pagination";
 import { getSupabase, SUPABASE_BUCKET } from "./supabase";
 
@@ -147,6 +148,9 @@ export async function listReports({ limit = REPORT_PAGE_SIZE, cursor = null }: {
     if (error) throw error;
     const counts = new Map((data as { report_id: string; corroborations: number }[]).map((row) => [row.report_id, row.corroborations]));
     reports = reports.map((r) => ({ ...r, corroborations: counts.get(r.id) ?? 0 }));
+  } else if (!sb) {
+    const stored = memory();
+    reports = reports.map((report) => ({ ...report, corroborations: countCorroborations(report, stored.values()) }));
   }
   return { reports, backend, nextCursor: next ? encodeReportCursor(next) : null, next };
 }

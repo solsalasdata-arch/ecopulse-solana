@@ -94,6 +94,31 @@ test("demo signs a report, publishes matching evidence and keeps it out of opera
     const detail = await api(`/api/reports/${id}`);
     assert.equal(detail.status, 200);
     assert.equal(createHash("sha256").update(Buffer.from(detail.body.imageUrl.split(",")[1], "base64")).digest("hex"), sha256);
+
+    const neighbor = nacl.sign.keyPair();
+    const neighborAddress = bs58.encode(neighbor.publicKey);
+    const neighborIssued = await api("/api/wallet/challenge", { action: "report:create", walletAddress: neighborAddress });
+    assert.equal(neighborIssued.status, 200);
+    const neighborChallenge: WalletChallenge = neighborIssued.body.challenge;
+    const neighborSignature = bs58.encode(nacl.sign.detached(Buffer.from(challengeMessage(neighborChallenge)), neighbor.secretKey));
+    const neighborImage = await readFile("public/seed/photos/report-2.jpg");
+    const neighborReport = await api("/api/reports", {
+      ...payload,
+      walletAddress: neighborAddress,
+      lng: payload.lng + 0.01,
+      imageDataUrl: `data:image/jpeg;base64,${neighborImage.toString("base64")}`,
+      proof: { nonce: neighborChallenge.nonce, signature: neighborSignature },
+    });
+    assert.equal(neighborReport.status, 201, JSON.stringify(neighborReport.body.error));
+    const pageWithCorroboration = await api("/api/reports?limit=1");
+    assert.equal(pageWithCorroboration.body.reports[0].corroborations, 1);
+    const nextPageWithCorroboration = await api(`/api/reports?limit=1&cursor=${pageWithCorroboration.body.nextCursor}`);
+    assert.equal(nextPageWithCorroboration.body.reports[0].corroborations, 1);
+    assert.deepEqual(
+      new Set([pageWithCorroboration.body.reports[0].id, nextPageWithCorroboration.body.reports[0].id]),
+      new Set([neighborReport.body.report.id, id]),
+    );
+
     const voice = await api("/api/voice", { zone: "all" });
     assert.equal(voice.body.engine, "browser");
     assert.match(voice.body.text, /sin alertas ciudadanas vigentes/);
