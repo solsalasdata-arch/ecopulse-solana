@@ -4,6 +4,9 @@
 
 :root {
   color-scheme: dark;
+  --font-sans: system-ui;
+  --font-display: "Trebuchet MS";
+  --font-mono: ui-monospace;
 }
 
 html,
