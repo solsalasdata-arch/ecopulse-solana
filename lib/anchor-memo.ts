@@ -1,5 +1,7 @@
 import type { EcoReport } from "./types";
 
+export type SubmittedSelfAnchor = { signature: string; lastValidBlockHeight?: number };
+
 type MemoReport = Pick<EcoReport, "id" | "category" | "sha256">;
 
 export function anchorMemo(report: MemoReport) {

@@ -46,8 +46,13 @@ async function anchorRequest(req: Request) {
   if (typeof body.signature === "string") {
     if (!/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(body.signature)) return jsonError(400, "Firma inválida");
     if (!report.walletAddress) return jsonError(400, "El reporte no tiene wallet");
+    const height = body.lastValidBlockHeight;
+    if (height !== undefined && (typeof height !== "number" || !Number.isSafeInteger(height) || height <= 0)) {
+      return jsonError(400, "Altura de bloque inválida");
+    }
     try {
-      await verifySelfAnchor(body.signature, { id: report.id, category: report.category, sha256: report.sha256, wallet: report.walletAddress });
+      const outcome = await verifySelfAnchor(body.signature, { id: report.id, category: report.category, sha256: report.sha256, wallet: report.walletAddress }, height);
+      if (outcome === "expired") return jsonError(410, "El anclaje venció sin confirmarse. Podés intentar de nuevo.", { code: "SELF_ANCHOR_EXPIRED" });
     } catch (e) {
       if (e instanceof ApiError) throw e;
       return jsonError(422, "No se pudo verificar la transacción de Devnet");

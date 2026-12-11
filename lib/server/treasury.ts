@@ -12,6 +12,7 @@ import { MEMO_PROGRAM_ID, REWARD_LAMPORTS } from "../config";
 import { matchesAnchorMemo, type anchorMemo } from "../anchor-memo";
 import type { Category } from "../types";
 import devnet from "../devnet.json";
+import { isExpiredSelfAnchor } from "./anchor-delivery";
 import { ApiError } from "./http";
 
 let cached: Keypair | null | undefined;
@@ -68,11 +69,12 @@ export async function getTreasuryStatus() {
  * Verifies a reporter-paid anchor: the tx must be confirmed without error, signed by the
  * reporter wallet and carry an EcoPulse memo with this report's id and SHA-256.
  */
-export async function verifySelfAnchor(signature: string, expected: { id: string; category: Category; sha256: string; wallet: string }) {
+export async function verifySelfAnchor(signature: string, expected: { id: string; category: Category; sha256: string; wallet: string }, lastValidBlockHeight?: number) {
   const connection = await getDevnetConnection();
   let tx = null;
   for (let attempt = 0; attempt < 5 && !tx; attempt++) {
     tx = await connection.getParsedTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+    if (!tx && lastValidBlockHeight !== undefined && await isExpiredSelfAnchor(connection, signature, lastValidBlockHeight)) return "expired";
     if (!tx) await new Promise((r) => setTimeout(r, 1500));
   }
   if (!tx) throw new Error("Transacción no encontrada en Devnet");
@@ -90,7 +92,7 @@ export async function verifySelfAnchor(signature: string, expected: { id: string
     })
     .find((m) => matchesAnchorMemo(m, expected));
   if (!memo) throw new Error("El memo no coincide con el reporte");
-  return memo;
+  return "verified";
 }
 
 export async function prepareTreasuryAnchor(connection: Connection, memo: ReturnType<typeof anchorMemo>, recipient: PublicKey) {

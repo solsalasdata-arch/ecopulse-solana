@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Connection, SignatureStatus } from "@solana/web3.js";
-import { deliverAnchor, type PreparedAnchor } from "../lib/server/anchor-delivery";
+import { deliverAnchor, isExpiredSelfAnchor, type PreparedAnchor } from "../lib/server/anchor-delivery";
 
 const anchor: PreparedAnchor = {
   signature: "persisted-signature",
@@ -11,6 +11,27 @@ const anchor: PreparedAnchor = {
   reward_lamports: 5_000_000,
 };
 const finalized: SignatureStatus = { slot: 1, err: null, confirmations: null, confirmationStatus: "finalized" };
+
+test("a missing self-funded signature expires only after the finalized height passes its deadline", async () => {
+  let height = 100;
+  let status: SignatureStatus | null = null;
+  const rpc: Parameters<typeof isExpiredSelfAnchor>[0] = {
+    getBlockHeight: async (commitment) => {
+      assert.equal(commitment, "finalized");
+      return height;
+    },
+    getSignatureStatuses: async (signatures, options) => {
+      assert.deepEqual(signatures, [anchor.signature]);
+      assert.equal(options?.searchTransactionHistory, true);
+      return { context: { slot: 1 }, value: [status] };
+    },
+  };
+  assert.equal(await isExpiredSelfAnchor(rpc, anchor.signature, 100), false);
+  height++;
+  assert.equal(await isExpiredSelfAnchor(rpc, anchor.signature, 100), true);
+  status = finalized;
+  assert.equal(await isExpiredSelfAnchor(rpc, anchor.signature, 100), false);
+});
 
 test("a timed-out send is retried with the identical reserved bytes, never a replacement", async () => {
   const sent: Buffer[] = [];

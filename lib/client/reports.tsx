@@ -2,9 +2,12 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import bs58 from "bs58";
-import { anchorMemo } from "../anchor-memo";
+import { anchorMemo, type SubmittedSelfAnchor } from "../anchor-memo";
 import type { EcoReport, NewReportInput } from "../types";
 import { challengeMessage, type SignMessage, type WalletAction, type WalletChallenge } from "../wallet-proof";
+import type { useWallet } from "./wallet";
+
+type SendMemo = ReturnType<typeof useWallet>["sendMemo"];
 
 export type AnchorState = { status: "idle" | "pending" | "done" | "error"; message?: string };
 
@@ -21,7 +24,7 @@ interface ReportsState {
   confirm: (id: string, wallet: string, signMessage: SignMessage) => Promise<EcoReport>;
   hasPendingAnchor: (id: string, wallet: string) => boolean;
   /** Treasury pays fee + reward when funded; otherwise `sendMemo` lets the reporter wallet anchor it (no reward). */
-  anchor: (id: string, wallet: string, signMessage: SignMessage, sendMemo?: (memo: string, sent: (signature: string) => void) => Promise<string>) => Promise<EcoReport>;
+  anchor: (id: string, wallet: string, signMessage: SignMessage, sendMemo?: SendMemo) => Promise<EcoReport>;
 }
 
 const Ctx = createContext<ReportsState | null>(null);
@@ -33,7 +36,7 @@ function pendingAnchorKey(id: string, wallet: string) {
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers || {}) } });
   const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
-  if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
+  if (!res.ok || data.ok === false) throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { status: res.status, code: data.code });
   return data as T;
 }
 
@@ -59,7 +62,7 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
   const [anchorStates, setAnchorStates] = useState<Record<string, AnchorState>>({});
 
   const reportsRef = useRef<EcoReport[]>([]);
-  const selfSignatures = useRef(new Map<string, string>());
+  const selfSignatures = useRef(new Map<string, SubmittedSelfAnchor>());
   const anchoring = useRef(new Set<string>());
   reportsRef.current = reports;
 
@@ -117,37 +120,49 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
     const key = pendingAnchorKey(id, wallet);
     const sent = selfSignatures.current.get(key);
     if (sent) return sent;
-    try { return localStorage.getItem(key) ?? undefined; } catch { return undefined; }
+    try {
+      const stored = localStorage.getItem(key);
+      if (!stored) return undefined;
+      if (/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(stored)) return { signature: stored };
+      const parsed: SubmittedSelfAnchor = JSON.parse(stored);
+      if (typeof parsed?.signature === "string") return parsed;
+    } catch { return undefined; }
   }, []);
 
   const hasPendingAnchor = useCallback((id: string, wallet: string) => !!pendingSignature(id, wallet), [pendingSignature]);
 
   const anchor = useCallback(
-    async (id: string, wallet: string, signMessage: SignMessage, sendMemo?: (memo: string, sent: (signature: string) => void) => Promise<string>) => {
+    async (id: string, wallet: string, signMessage: SignMessage, sendMemo?: SendMemo) => {
       const key = pendingAnchorKey(id, wallet);
       if (anchoring.current.has(key)) throw new Error("Anclaje en curso");
       anchoring.current.add(key);
       setAnchorStates((s) => ({ ...s, [id]: { status: "pending" } }));
-      try {
-        let signature = pendingSignature(id, wallet);
-        const r = reportsRef.current.find((x) => x.id === id);
-        if (!signature && sendMemo && r &&
-            !(await api<{ reserved: boolean }>(`/api/solana/anchor?reportId=${encodeURIComponent(id)}`)).reserved) {
-          signature = await sendMemo(JSON.stringify(anchorMemo(r)), (sent) => {
-            selfSignatures.current.set(key, sent);
-            try { localStorage.setItem(key, sent); } catch { /* storage unavailable */ }
-          });
-        }
-        const body = signature
-          ? { reportId: id, signature }
-          : { reportId: id, proof: await walletProof("report:anchor", id, wallet, signMessage) };
-        const data = await api<{ report: EcoReport }>("/api/solana/anchor", { method: "POST", body: JSON.stringify(body) });
+      const clearPending = () => {
         selfSignatures.current.delete(key);
         try { localStorage.removeItem(key); } catch { /* storage unavailable */ }
+      };
+      try {
+        let submitted = pendingSignature(id, wallet);
+        const r = reportsRef.current.find((x) => x.id === id);
+        if (!submitted && sendMemo && r &&
+            !(await api<{ reserved: boolean }>(`/api/solana/anchor?reportId=${encodeURIComponent(id)}`)).reserved) {
+          await sendMemo(JSON.stringify(anchorMemo(r)), (sent) => {
+            selfSignatures.current.set(key, sent);
+            try { localStorage.setItem(key, JSON.stringify(sent)); } catch { /* storage unavailable */ }
+          });
+          submitted = pendingSignature(id, wallet);
+          if (!submitted) throw new Error("No se recibió la firma del anclaje");
+        }
+        const body = submitted
+          ? { reportId: id, ...submitted }
+          : { reportId: id, proof: await walletProof("report:anchor", id, wallet, signMessage) };
+        const data = await api<{ report: EcoReport }>("/api/solana/anchor", { method: "POST", body: JSON.stringify(body) });
+        clearPending();
         upsert(data.report);
         setAnchorStates((s) => ({ ...s, [id]: { status: "done" } }));
         return data.report;
       } catch (e) {
+        if (e instanceof Error && "status" in e && e.status === 410 && "code" in e && e.code === "SELF_ANCHOR_EXPIRED") clearPending();
         const message = e instanceof Error ? e.message : "Error";
         setAnchorStates((s) => ({ ...s, [id]: { status: "error", message } }));
         void refreshTreasury();
