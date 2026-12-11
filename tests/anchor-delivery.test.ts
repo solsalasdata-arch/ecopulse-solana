@@ -11,24 +11,29 @@ const anchor: PreparedAnchor = {
   reward_lamports: 5_000_000,
 };
 const finalized: SignatureStatus = { slot: 1, err: null, confirmations: null, confirmationStatus: "finalized" };
+const epochInfo = (blockHeight: number) => ({ epoch: 1, slotIndex: 1, slotsInEpoch: 100, absoluteSlot: 200, blockHeight });
 
 test("a missing self-funded signature expires only after the finalized height passes its deadline", async () => {
   let height = 100;
+  let historySlot = 200;
   let status: SignatureStatus | null = null;
   const rpc: Parameters<typeof isExpiredSelfAnchor>[0] = {
-    getBlockHeight: async (commitment) => {
+    getEpochInfo: async (commitment) => {
       assert.equal(commitment, "finalized");
-      return height;
+      return epochInfo(height);
     },
     getSignatureStatuses: async (signatures, options) => {
       assert.deepEqual(signatures, [anchor.signature]);
       assert.equal(options?.searchTransactionHistory, true);
-      return { context: { slot: 1 }, value: [status] };
+      return { context: { slot: historySlot }, value: [status] };
     },
   };
   assert.equal(await isExpiredSelfAnchor(rpc, anchor.signature, 100), false);
   height++;
   assert.equal(await isExpiredSelfAnchor(rpc, anchor.signature, 100), true);
+  historySlot--;
+  assert.equal(await isExpiredSelfAnchor(rpc, anchor.signature, 100), false);
+  historySlot++;
   status = finalized;
   assert.equal(await isExpiredSelfAnchor(rpc, anchor.signature, 100), false);
 });
@@ -40,7 +45,7 @@ test("a timed-out send is retried with the identical reserved bytes, never a rep
       assert.deepEqual(signatures, [anchor.signature]);
       return { context: { slot: 1 }, value: [null] };
     },
-    getBlockHeight: async () => 99,
+    getEpochInfo: async () => epochInfo(99),
     sendRawTransaction: async (bytes) => {
       sent.push(Buffer.from(bytes));
       if (sent.length === 1) throw new Error("RPC timeout");
@@ -56,8 +61,8 @@ test("a timed-out send is retried with the identical reserved bytes, never a rep
 test("reconciliation never sends an expired or already-finalized reservation", async () => {
   let status: SignatureStatus | null = finalized;
   const rpc = {
-    getSignatureStatuses: async () => ({ context: { slot: 1 }, value: [status] }),
-    getBlockHeight: async () => 101,
+    getSignatureStatuses: async () => ({ context: { slot: 200 }, value: [status] }),
+    getEpochInfo: async () => epochInfo(101),
     sendRawTransaction: async () => { assert.fail("must not broadcast"); },
     confirmTransaction: (async () => { assert.fail("must not confirm again"); }) as Connection["confirmTransaction"],
   } satisfies Parameters<typeof deliverAnchor>[0];
@@ -70,12 +75,24 @@ test("reconciliation never sends an expired or already-finalized reservation", a
 
 test("sponsored reconciliation checks history again after detecting an expired blockhash", async () => {
   let lookups = 0;
+  let historySlot = 199;
+  let historyStatus: SignatureStatus | null = null;
   const rpc = {
-    getSignatureStatuses: async () => ({ context: { slot: 1 }, value: [lookups++ === 0 ? null : finalized] }),
-    getBlockHeight: async () => 101,
+    getSignatureStatuses: async (_signatures, options) => {
+      assert.equal(options?.searchTransactionHistory, true);
+      return { context: { slot: historySlot }, value: [lookups++ % 2 === 0 ? null : historyStatus] };
+    },
+    getEpochInfo: async (commitment) => {
+      assert.equal(commitment, "finalized");
+      return epochInfo(101);
+    },
     sendRawTransaction: async () => { assert.fail("must not broadcast"); },
     confirmTransaction: (async () => { assert.fail("must not confirm again"); }) as Connection["confirmTransaction"],
   } satisfies Parameters<typeof deliverAnchor>[0];
-  assert.equal(await deliverAnchor(rpc, anchor), "finalized");
+  assert.equal(await deliverAnchor(rpc, anchor), "pending");
   assert.equal(lookups, 2);
+  historyStatus = finalized;
+  historySlot++;
+  assert.equal(await deliverAnchor(rpc, anchor), "finalized");
+  assert.equal(lookups, 4);
 });
