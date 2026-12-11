@@ -48,5 +48,9 @@ begin
      or (select count(*) from public.report_photo_removals where bucket = 'photos') <> 2 then
     raise exception 'photo cleanup queue lost an object or retired the report';
   end if;
+  update public.reports set status = 'verified' where id = expired;
+  if not exists (select from public.reserve_eco_anchor(expired, 'owner', 'retired-photo-test', 'bytes', 'block', 100, 5000000)) then
+    raise exception 'a report with verified evidence and a retired photo lost sponsorship eligibility';
+  end if;
 end $$;
 rollback;

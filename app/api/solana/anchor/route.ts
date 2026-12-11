@@ -61,8 +61,8 @@ async function anchorRequest(req: Request) {
     return NextResponse.json({ ok: true, selfAnchored: true, signature: body.signature, explorerUrl: updated.explorerUrl, rewardLamports: 0, report: updated });
   }
   const recipient = parsePublicKey(report.walletAddress);
-  if (!recipient || report.source !== "citizen" || !report.photoVerified || !report.imageUrl || report.status !== "verified") {
-    return jsonError(403, "La recompensa requiere un reporte ciudadano verificado con foto");
+  if (!recipient || report.source !== "citizen" || !report.photoVerified || report.status !== "verified") {
+    return jsonError(403, "La recompensa requiere un reporte ciudadano verificado con evidencia fotográfica validada");
   }
   const address = recipient.toBase58();
   await authorizeWallet(req, address, "report:anchor", report.id, body.proof);

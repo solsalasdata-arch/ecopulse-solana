@@ -74,6 +74,26 @@ returns setof public.reports language sql set search_path = '' as $$
   returning r.*;
 $$;
 
+create or replace function public.reserve_eco_anchor(
+  p_report uuid, p_wallet text, p_signature text, p_transaction text,
+  p_blockhash text, p_last_valid_block_height bigint, p_reward_lamports bigint
+)
+returns setof public.treasury_anchors language plpgsql set search_path = '' as $$
+declare
+  report public.reports%rowtype;
+begin
+  select * into report from public.reports where id = p_report for update;
+  if not found or report.deleted_at is not null or report.tx_signature is not null or report.wallet_address <> p_wallet
+      or report.status <> 'verified' or not report.photo_verified then
+    return;
+  end if;
+  insert into public.treasury_anchors (report_id, signature, transaction_b64, blockhash, last_valid_block_height, reward_lamports)
+  values (p_report, p_signature, p_transaction, p_blockhash, p_last_valid_block_height, p_reward_lamports)
+  on conflict (report_id) do nothing;
+  return query select a.* from public.treasury_anchors a where a.report_id = p_report;
+end;
+$$;
+
 revoke all on function public.queue_eco_photo(uuid, text), public.delete_eco_report(uuid, text),
   public.retire_eco_photos() from public, anon, authenticated;
 grant execute on function public.queue_eco_photo(uuid, text), public.delete_eco_report(uuid, text),
