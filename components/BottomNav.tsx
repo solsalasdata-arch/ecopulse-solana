@@ -2,6 +2,7 @@
 
 import { useLang } from "@/components/landing/i18n";
 import { Bell, Camera, Map as MapIcon, Wallet } from "lucide-react";
+import { isOperationalAlert } from "@/lib/alert-status";
 import { useReports } from "@/lib/client/reports";
 
 export type Tab = "map" | "report" | "alerts" | "impact";
@@ -9,9 +10,9 @@ export type Tab = "map" | "report" | "alerts" | "impact";
 const ICONS = { map: MapIcon, alerts: Bell, impact: Wallet } as const;
 
 export function BottomNav({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
-  const { reports } = useReports();
+  const { reports, backend, stale } = useReports();
   const { t } = useLang();
-  const urgent = reports.filter((r) => r.severity === "critical").length;
+  const urgent = reports.filter((r) => r.severity === "critical" && isOperationalAlert(r, backend, stale)).length;
 
   const item = (key: Exclude<Tab, "report">, label: string, badge?: number) => {
     const Icon = ICONS[key];

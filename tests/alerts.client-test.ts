@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isActiveAlert } from "../lib/alert-status";
+import { isActiveAlert, isDemoReport, isOperationalAlert, isWithinAlertWindow } from "../lib/alert-status";
 import { buildBriefing } from "../lib/briefing";
 import { buildSeedReports } from "../lib/seed";
 import type { EcoReport } from "../lib/types";
@@ -24,4 +24,22 @@ test("briefings exclude demo, stale, unsupported and merely anchored reports", (
   assert.ok(excluded.every((report) => !isActiveAlert(report, now)));
   assert.match(buildBriefing(excluded, "NOA"), /sin alertas ciudadanas vigentes/);
   assert.match(buildBriefing([...excluded, active], "NOA"), /Lugar ciudadano/);
+});
+
+test("critical demo reports remain visible as samples and never count as operational", () => {
+  const seed = buildSeedReports().find((report) => report.severity === "critical")!;
+  const now = Date.now();
+  const eligible: EcoReport = {
+    ...seed, source: "citizen", photoVerified: true, status: "verified",
+    confirmations: 1, createdAt: new Date(now - 1_000).toISOString(),
+  };
+  assert.ok(isWithinAlertWindow(eligible, now));
+  assert.equal(isWithinAlertWindow({ ...eligible, createdAt: new Date(now + 1_000).toISOString() }, now), false);
+  assert.ok(isDemoReport(seed, "supabase"));
+  assert.ok(isDemoReport(eligible, "memory"));
+  assert.equal(isDemoReport(eligible, "supabase"), false);
+  assert.equal(isOperationalAlert(seed, "supabase", false, now), false);
+  assert.equal(isOperationalAlert(eligible, "memory", false, now), false);
+  assert.equal(isOperationalAlert(eligible, "supabase", true, now), false);
+  assert.ok(isOperationalAlert(eligible, "supabase", false, now));
 });
