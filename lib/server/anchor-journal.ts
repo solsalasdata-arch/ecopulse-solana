@@ -3,6 +3,9 @@ import type { PreparedAnchor } from "./anchor-delivery";
 import { ApiError } from "./http";
 import { getSupabase } from "./supabase";
 
+type ClosedState = "failed" | "expired";
+type ReservedAnchor = PreparedAnchor & { state: "prepared" | "finalized" | ClosedState };
+
 function journal() {
   const sb = getSupabase();
   if (!sb) throw new ApiError(503, "Los pagos requieren almacenamiento persistente");
@@ -12,7 +15,7 @@ function journal() {
 export async function getReservedAnchor(reportId: string) {
   const { data, error } = await journal().from("treasury_anchors").select("*").eq("report_id", reportId).maybeSingle();
   if (error) throw error;
-  return data as PreparedAnchor | null;
+  return data as ReservedAnchor | null;
 }
 
 export async function reserveAnchor(reportId: string, address: string, proposed: PreparedAnchor) {
@@ -27,5 +30,10 @@ export async function reserveAnchor(reportId: string, address: string, proposed:
   }).maybeSingle();
   if (error) throw error;
   if (!data) throw new ApiError(409, "El reporte no admite un nuevo pago");
-  return data as PreparedAnchor;
+  return data as ReservedAnchor;
+}
+
+export async function closeAnchor(reportId: string, signature: string, state: ClosedState) {
+  const { error } = await journal().rpc("close_eco_anchor", { p_report: reportId, p_signature: signature, p_state: state });
+  if (error) throw error;
 }

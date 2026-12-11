@@ -7,6 +7,7 @@ import { Camera, Check, Loader2, LocateFixed, Map as MapIcon, ShieldCheck } from
 import { CATEGORIES, CATEGORY_KEYS, SEVERITIES, SEVERITY_KEYS } from "@/lib/categories";
 import { shortAddress } from "@/lib/config";
 import { compressImage } from "@/lib/client/photo";
+import { clearReportDraft, readReportDraft, saveReportDraft, type DraftLocation } from "@/lib/client/report-draft";
 import { useReports } from "@/lib/client/reports";
 import { useToast } from "@/lib/client/toast";
 import { useWallet } from "@/lib/client/wallet";
@@ -18,19 +19,18 @@ const LocationPicker = dynamic(() => import("./LocationPicker"), {
   loading: () => <div className="h-56 w-full animate-pulse rounded-xl bg-white/[0.03]" />,
 });
 
-type Geo = { lat: number; lng: number; accuracy: number | null; source: "gps" | "manual" };
 type Step = "idle" | "saving" | "done";
 
 export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
   const { address, mode, connectDemo, signMessage } = useWallet();
   const { submit } = useReports();
   const toast = useToast();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [photo, setPhoto] = useState<{ preview: string; dataUrl: string; name: string } | null>(null);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
-  const [geo, setGeo] = useState<Geo | null>(null);
+  const [geo, setGeo] = useState<DraftLocation | null>(null);
   const [geoStatus, setGeoStatus] = useState<"locating" | "ok" | "denied" | "unsupported">("locating");
   const [showPicker, setShowPicker] = useState(false);
   const [category, setCategory] = useState<Category | null>(null);
@@ -38,6 +38,9 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
   const [description, setDescription] = useState("");
   const [step, setStep] = useState<Step>("idle");
   const [result, setResult] = useState<EcoReport | null>(null);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [online, setOnline] = useState(true);
+  const started = useRef(false);
 
   const locate = useCallback(() => {
     if (!("geolocation" in navigator)) {
@@ -60,8 +63,34 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
   }, []);
 
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    try {
+      const draft = readReportDraft(localStorage);
+      if (draft) {
+        setHasDraft(true);
+        if (draft.image) setPhoto({ preview: draft.image, dataUrl: draft.image, name: "JPEG" });
+        setGeo(draft.location);
+        if (draft.location) setGeoStatus("ok");
+        setCategory(draft.category);
+        setSeverity(draft.severity);
+        setDescription(draft.description);
+        if (draft.location) return;
+      }
+    } catch { /* browser storage unavailable */ }
     locate();
   }, [locate]);
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
 
   useEffect(() => () => {
     if (photo) URL.revokeObjectURL(photo.preview);
@@ -96,9 +125,30 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
 
   const ready = !!photo && !!geo && !!category && !preparingPhoto && step === "idle";
 
+  const saveDraft = () => {
+    try {
+      saveReportDraft(localStorage, { image: photo?.dataUrl ?? null, location: geo, category, severity, description });
+      setHasDraft(true);
+      toast(lang === "es" ? "Borrador guardado en este dispositivo" : "Draft saved on this device", "success");
+    } catch {
+      toast(lang === "es" ? "No se pudo guardar el borrador" : "Could not save the draft", "error");
+    }
+  };
+
+  const discardDraft = () => {
+    try { clearReportDraft(localStorage); setHasDraft(false); return true; } catch {
+      toast(lang === "es" ? "No se pudo borrar el borrador local" : "Could not remove the local draft", "error");
+      return false;
+    }
+  };
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!photo || !geo || !category) return;
+    if (!ready || !photo || !geo || !category) return;
+    if (!navigator.onLine) {
+      saveDraft();
+      return;
+    }
     const wallet = address ?? connectDemo();
 
     setStep("saving");
@@ -120,6 +170,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
       return;
     }
 
+    if (hasDraft) discardDraft();
     setResult(report);
     setStep("done");
   };
@@ -303,9 +354,21 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
         <Stepper preparingPhoto={preparingPhoto} hasPhoto={!!photo} step={step} />
 
         <p id="public-report-notice" className="text-center text-xs text-zinc-400">{t.app.form.publicNotice}</p>
+        <div className="space-y-2 text-center text-xs text-zinc-400">
+          {!online && <p role="status">{lang === "es" ? "Sin conexión. Nada se publica al reconectar." : "Offline. Nothing is published on reconnect."}</p>}
+          <p>{lang === "es" ? "El borrador guarda la foto y la ubicación aproximada aquí por hasta 7 días; no guarda tu wallet ni firma." : "A draft keeps the photo and approximate location on this device for up to 7 days; no wallet or signature is saved."}</p>
+          <button type="button" onClick={saveDraft} disabled={step !== "idle" || preparingPhoto}
+            className="rounded-lg border border-white/15 px-3 py-2 disabled:opacity-50">
+            {lang === "es" ? "Guardar borrador" : "Save draft"}
+          </button>
+          {hasDraft && <button type="button" onClick={() => { if (discardDraft()) { reset(); setGeo(null); setGeoStatus("denied"); setShowPicker(true); } }}
+            disabled={step !== "idle"} className="ml-2 rounded-lg border border-white/15 px-3 py-2 disabled:opacity-50">
+            {lang === "es" ? "Borrar borrador" : "Discard draft"}
+          </button>}
+        </div>
         <button
           type="submit"
-          disabled={!ready}
+          disabled={!ready || !online}
           aria-describedby="public-report-notice"
           className="btn-glow flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-emerald-500 px-4 py-4 text-base font-bold text-slate-950 disabled:from-slate-800 disabled:to-slate-800 disabled:text-zinc-500 disabled:shadow-none"
         >

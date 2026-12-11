@@ -42,6 +42,8 @@ jobs:
         run: |
           for file in tests/postgres-bootstrap.sql supabase/schema.sql \
             supabase/20261211_wallet_evidence_and_anchor.sql tests/legacy-anchors.sql \
-            supabase/20261212_operational_reports.sql supabase/20261213_private_report_rows.sql tests/anchor-journal.sql; do
+            supabase/20261212_operational_reports.sql supabase/20261213_private_report_rows.sql \
+            supabase/20261214_report_corroboration.sql supabase/20261215_report_retention.sql \
+            tests/anchor-journal.sql tests/report-corroboration.sql tests/report-retention.sql; do
             docker exec -i "$POSTGRES_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 < "$file"
           done

@@ -12,6 +12,7 @@ import { useToast } from "@/lib/client/toast";
 import { ZONES, type Zone } from "@/lib/zones";
 import type { EcoReport } from "@/lib/types";
 import { SectionHeader, SeverityBadge, TrustScore, Waveform } from "./ui";
+import { LoadMoreReports } from "./LoadMoreReports";
 
 export function AlertsTab({ onOpen }: { onOpen: (id: string) => void }) {
   const { reports, loading, backend, stale } = useReports();
@@ -165,6 +166,7 @@ export function AlertsTab({ onOpen }: { onOpen: (id: string) => void }) {
             {demo.length > 0 && renderReports(demo)}
           </section>
         )}
+        <LoadMoreReports />
       </div>
     </div>
   );

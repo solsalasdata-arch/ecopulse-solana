@@ -8,20 +8,35 @@ export type PreparedAnchor = {
   reward_lamports: number;
 };
 
-type AnchorRpc = Pick<Connection, "getSignatureStatuses" | "getBlockHeight" | "sendRawTransaction" | "confirmTransaction">;
+type ExpiryRpc = Pick<Connection, "getEpochInfo" | "getSignatureStatuses">;
+type AnchorRpc = ExpiryRpc & Pick<Connection, "sendRawTransaction" | "confirmTransaction">;
 
-export async function isExpiredSelfAnchor(
-  rpc: Pick<AnchorRpc, "getBlockHeight" | "getSignatureStatuses">, signature: string, lastValidBlockHeight: number,
-) {
-  if (await rpc.getBlockHeight("finalized") <= lastValidBlockHeight) return false;
-  const { value } = await rpc.getSignatureStatuses([signature], { searchTransactionHistory: true });
-  return value[0] === null;
+function readAnchorHistory(rpc: ExpiryRpc, signature: string) {
+  return rpc.getSignatureStatuses([signature], { searchTransactionHistory: true });
+}
+
+async function checkAnchorExpiry(rpc: ExpiryRpc, signature: string, lastValidBlockHeight: number) {
+  const { blockHeight, absoluteSlot } = await rpc.getEpochInfo("finalized");
+  if (blockHeight === undefined) return { status: null, expired: false };
+  if (blockHeight <= lastValidBlockHeight) return null;
+  const { context, value: [status] } = await readAnchorHistory(rpc, signature);
+  return { status, expired: status === null && context.slot >= absoluteSlot };
+}
+
+export async function isExpiredSelfAnchor(rpc: ExpiryRpc, signature: string, lastValidBlockHeight: number) {
+  return (await checkAnchorExpiry(rpc, signature, lastValidBlockHeight))?.expired ?? false;
 }
 
 export async function deliverAnchor(rpc: AnchorRpc, anchor: PreparedAnchor) {
-  const status = (await rpc.getSignatureStatuses([anchor.signature], { searchTransactionHistory: true })).value[0];
+  let { value: [status] } = await readAnchorHistory(rpc, anchor.signature);
+  if (!status) {
+    const expiry = await checkAnchorExpiry(rpc, anchor.signature, anchor.last_valid_block_height);
+    if (expiry) {
+      status = expiry.status;
+      if (!status) return expiry.expired ? "expired" : "pending";
+    }
+  }
   if (status?.confirmationStatus === "finalized") return status.err ? "failed" : "finalized";
-  if (!status && await rpc.getBlockHeight("finalized") > anchor.last_valid_block_height) return "expired";
 
   const strategy = {
     signature: anchor.signature,

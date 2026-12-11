@@ -7,6 +7,7 @@ import { BottomNav, type Tab } from "@/components/BottomNav";
 import { ImpactTab } from "@/components/ImpactTab";
 import { MapTab } from "@/components/MapTab";
 import { ReportTab } from "@/components/ReportTab";
+import { readReportDraft } from "@/lib/client/report-draft";
 import { ReportsProvider } from "@/lib/client/reports";
 import { ToastProvider } from "@/lib/client/toast";
 import { useWallet, WalletProvider } from "@/lib/client/wallet";
@@ -26,6 +27,10 @@ function JudgeAutostart() {
 export default function AppPage() {
   const [tab, setTab] = useState<Tab>("map");
   const [focusId, setFocusId] = useState<string | null>(null);
+
+  useEffect(() => {
+    try { readReportDraft(localStorage); } catch { /* browser storage unavailable */ }
+  }, []);
 
   const openOnMap = (id: string) => {
     setFocusId(id);

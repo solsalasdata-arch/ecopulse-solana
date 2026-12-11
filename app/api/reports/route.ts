@@ -4,6 +4,7 @@ import { approximateCoordinate, approximateReportLocation } from "@/lib/report-l
 import { apiResponse, jsonError, readJson } from "@/lib/server/http";
 import { MAX_REPORT_BYTES, preparePhoto } from "@/lib/server/photo";
 import { rateLimit } from "@/lib/server/rate-limit";
+import { parseReportPage } from "@/lib/server/report-pagination";
 import { createReport, findCitizenReportByHash, listReports, storeImage } from "@/lib/server/store";
 import { parsePublicKey } from "@/lib/server/treasury";
 import { verifyReport } from "@/lib/server/verify";
@@ -13,12 +14,13 @@ import type { EcoReport } from "@/lib/types";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export function GET() {
+export function GET(req: Request) {
   return apiResponse(async () => {
-    const { reports, backend } = await listReports();
+    const { reports, backend, nextCursor } = await listReports(parseReportPage(new URL(req.url)));
     return NextResponse.json({
       ok: true,
       backend,
+      nextCursor,
       reports: reports.map((report) => ({ ...approximateReportLocation(report), imageUrl: report.source === "seed" ? report.imageUrl : null })),
     });
   });

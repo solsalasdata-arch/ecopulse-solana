@@ -3,6 +3,7 @@ import { buildBriefing } from "@/lib/briefing";
 import { apiResponse, jsonError, readJson } from "@/lib/server/http";
 import { rateLimit } from "@/lib/server/rate-limit";
 import { listReports } from "@/lib/server/store";
+import type { EcoReport } from "@/lib/types";
 import { isZone, ZONES } from "@/lib/zones";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +26,15 @@ async function synthesize(req: Request) {
   let text = typeof body.text === "string" ? body.text.trim().slice(0, 600) : "";
   if (!text) {
     const zone = isZone(body.zone) ? body.zone : "all";
-    const { reports, backend } = await listReports();
-    text = buildBriefing(backend === "supabase" ? reports.filter(ZONES[zone].test) : [], ZONES[zone].label);
+    const reports: EcoReport[] = [];
+    let page = await listReports({ limit: 50 });
+    const cutoff = Date.now() - 7 * 24 * 3_600_000;
+    while (page.backend === "supabase") {
+      reports.push(...page.reports.filter(ZONES[zone].test));
+      if (!page.next || Date.parse(page.next.createdAt) <= cutoff) break;
+      page = await listReports({ limit: 50, cursor: page.next });
+    }
+    text = buildBriefing(reports, ZONES[zone].label);
   }
   if (!text) return jsonError(400, "Texto requerido");
 

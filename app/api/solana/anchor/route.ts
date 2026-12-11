@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { anchorMemo } from "@/lib/anchor-memo";
 import { explorerTxUrl } from "@/lib/config";
 import { deliverAnchor } from "@/lib/server/anchor-delivery";
-import { getReservedAnchor, reserveAnchor } from "@/lib/server/anchor-journal";
+import { closeAnchor, getReservedAnchor, reserveAnchor } from "@/lib/server/anchor-journal";
 import { ApiError, apiResponse, isUuid, jsonError, readJson } from "@/lib/server/http";
 import { rateLimit } from "@/lib/server/rate-limit";
 import { finishAnchor, getReport } from "@/lib/server/store";
@@ -61,21 +61,25 @@ async function anchorRequest(req: Request) {
     return NextResponse.json({ ok: true, selfAnchored: true, signature: body.signature, explorerUrl: updated.explorerUrl, rewardLamports: 0, report: updated });
   }
   const recipient = parsePublicKey(report.walletAddress);
-  if (!recipient || report.source !== "citizen" || !report.photoVerified || !report.imageUrl || report.status !== "verified") {
-    return jsonError(403, "La recompensa requiere un reporte ciudadano verificado con foto");
+  if (!recipient || report.source !== "citizen" || !report.photoVerified || report.status !== "verified") {
+    return jsonError(403, "La recompensa requiere un reporte ciudadano verificado con evidencia fotográfica validada");
   }
   const address = recipient.toBase58();
   await authorizeWallet(req, address, "report:anchor", report.id, body.proof);
   if (!getSupabase()) return jsonError(503, "Los pagos requieren almacenamiento persistente");
 
-  let anchor = await getReservedAnchor(report.id);
+  const reserved = await getReservedAnchor(report.id);
+  const closedMessage = "El pago patrocinado falló o venció. No se enviará otro pago para este reporte.";
+  if (reserved?.state === "failed" || reserved?.state === "expired") return jsonError(409, closedMessage);
   const rpc = await getDevnetConnection();
-  if (!anchor) {
-    anchor = await reserveAnchor(report.id, address, await prepareTreasuryAnchor(rpc, anchorMemo(report), recipient));
-  }
+  const anchor = reserved ?? await reserveAnchor(report.id, address, await prepareTreasuryAnchor(rpc, anchorMemo(report), recipient));
+  if (anchor.state === "failed" || anchor.state === "expired") return jsonError(409, closedMessage);
   const outcome = await deliverAnchor(rpc, anchor);
   if (outcome === "pending") return jsonError(503, "Anclaje pendiente de confirmación; podés reintentar sin duplicar el pago");
-  if (outcome !== "finalized") return jsonError(409, "No se pudo finalizar el pago. El intento quedó reservado para revisión");
+  if (outcome !== "finalized") {
+    await closeAnchor(report.id, anchor.signature, outcome);
+    return jsonError(409, closedMessage);
+  }
 
   const { signature, reward_lamports: rewardLamports } = anchor;
   const explorerUrl = explorerTxUrl(signature);
