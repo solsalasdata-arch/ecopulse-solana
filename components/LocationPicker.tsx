@@ -3,7 +3,8 @@
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { MapPin } from "lucide-react";
-import { MapContainer, Marker, useMapEvents } from "react-leaflet";
+import { Marker, useMapEvents } from "react-leaflet";
+import { LeafletMap } from "./LeafletMap";
 import { Basemap, iconSvg } from "./MapView";
 
 const icon = L.divIcon({
@@ -27,10 +28,10 @@ export default function LocationPicker({
 }) {
   const center: [number, number] = value ? [value.lat, value.lng] : [-23.2, -65.4];
   return (
-    <MapContainer center={center} zoom={value ? 11 : 6} className="h-56 w-full rounded-xl" attributionControl={false}>
+    <LeafletMap center={center} zoom={value ? 11 : 6} className="h-56 w-full rounded-xl" attributionControl={false}>
       <Basemap kind="dark" />
       <Picker onPick={onPick} />
       {value && <Marker position={[value.lat, value.lng]} icon={icon} />}
-    </MapContainer>
+    </LeafletMap>
   );
 }
