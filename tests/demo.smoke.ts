@@ -80,6 +80,7 @@ test("demo signs a report, publishes matching evidence and keeps it out of opera
     };
     const created = await api("/api/reports", payload);
     assert.equal(created.status, 201, JSON.stringify(created.body.error));
+    assert.deepEqual([created.body.report.lat, created.body.report.lng], [-23.74, -64.85]);
     const { id, sha256 } = created.body.report;
     assert.equal((await api("/api/reports", payload)).status, 401);
     const { body: publicList } = await api("/api/reports");
