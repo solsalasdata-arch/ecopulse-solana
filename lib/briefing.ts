@@ -22,7 +22,7 @@ const place = (r: EcoReport) => r.locationName.split(/[,(]/)[0].trim();
 
 /** Concise safety briefing (≤45 words) with the 3 most severe active alerts. */
 export function buildBriefing(reports: EcoReport[], zoneLabel: string) {
-  const top = reports.filter((r) => r.severity !== "low" && isActiveAlert(r)).sort(bySeverity).slice(0, 3);
+  const top = reports.filter((r) => isActiveAlert(r)).sort(bySeverity).slice(0, 3);
   if (!top.length) return `EcoPulse, ${zoneLabel}: sin alertas ciudadanas vigentes que cumplan los criterios de evidencia. Consultá las alertas oficiales.`;
   const items = top.map(
     (r) => `${CATEGORIES[r.category].short.toLowerCase()} ${SEVERITIES[r.severity].label.toLowerCase()} en ${place(r)}`,
