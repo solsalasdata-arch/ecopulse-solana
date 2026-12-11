@@ -3,9 +3,9 @@
 import { useLang } from "@/components/landing/i18n";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Camera, Check, ExternalLink, Loader2, LocateFixed, Map as MapIcon, ShieldCheck } from "lucide-react";
+import { Camera, Check, Loader2, LocateFixed, Map as MapIcon, ShieldCheck } from "lucide-react";
 import { CATEGORIES, CATEGORY_KEYS, SEVERITIES, SEVERITY_KEYS } from "@/lib/categories";
-import { MIN_SELF_ANCHOR_SOL, REWARD_SOL, shortAddress } from "@/lib/config";
+import { shortAddress } from "@/lib/config";
 import { compressImage } from "@/lib/client/photo";
 import { useReports } from "@/lib/client/reports";
 import { useToast } from "@/lib/client/toast";
@@ -19,11 +19,11 @@ const LocationPicker = dynamic(() => import("./LocationPicker"), {
 });
 
 type Geo = { lat: number; lng: number; accuracy: number | null; source: "gps" | "manual" };
-type Step = "idle" | "saving" | "anchoring" | "done";
+type Step = "idle" | "saving" | "done";
 
 export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
-  const { address, mode, connectDemo, balance, sendMemo, signMessage } = useWallet();
-  const { submit, anchor, treasury } = useReports();
+  const { address, mode, connectDemo, signMessage } = useWallet();
+  const { submit } = useReports();
   const toast = useToast();
   const { t } = useLang();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -37,8 +37,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
   const [severity, setSeverity] = useState<Severity>("medium");
   const [description, setDescription] = useState("");
   const [step, setStep] = useState<Step>("idle");
-  const selfAnchor = treasury?.funded === false && (balance ?? 0) >= MIN_SELF_ANCHOR_SOL;
-  const [result, setResult] = useState<{ report: EcoReport; anchorError?: string } | null>(null);
+  const [result, setResult] = useState<EcoReport | null>(null);
 
   const locate = useCallback(() => {
     if (!("geolocation" in navigator)) {
@@ -121,46 +120,19 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
       return;
     }
 
-    const canSponsor = treasury?.funded && report.status === "verified";
-    const canSelfAnchor = !canSponsor && address === wallet && (balance ?? 0) >= MIN_SELF_ANCHOR_SOL;
-    if (!canSponsor && !canSelfAnchor) {
-      setResult({ report });
-      setStep("done");
-      return;
-    }
-    setStep("anchoring");
-    try {
-      const anchored = await anchor(report.id, wallet, signMessage, canSelfAnchor ? sendMemo : undefined);
-      setResult({ report: anchored });
-      toast(anchored.rewardLamports ? t.app.form.toastReward(REWARD_SOL) : t.app.form.toastSelf, "success", anchored.explorerUrl ?? undefined);
-    } catch (err) {
-      setResult({ report, anchorError: err instanceof Error ? err.message : t.app.form.anchorError });
-    }
+    setResult(report);
     setStep("done");
   };
 
   if (step === "done" && result) {
-    const r = result.report;
+    const r = result;
     return (
       <div className="h-full overflow-y-auto">
         <SectionHeader title={t.app.form.sent} subtitle={t.app.form.sentSub} />
         <div className="space-y-3 p-4">
-          <Stepper preparingPhoto={false} hasPhoto step="done" anchored={!!r.signature} />
-          <StepRow done label={t.app.form.hashDone} detail={r.sha256} mono />
-          <StepRow done label={t.app.form.saved} detail={`${r.id} · ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}`} mono />
-          <StepRow
-            done={!!r.signature}
-            error={result.anchorError}
-            label={
-              r.signature
-                ? r.rewardLamports
-                  ? t.app.form.anchoredReward((r.rewardLamports / 1e9).toFixed(3))
-                  : t.app.form.anchoredSelf
-                : t.app.form.anchorPending
-            }
-            detail={r.signature ?? result.anchorError}
-            mono={!!r.signature}
-          />
+          <Stepper preparingPhoto={false} hasPhoto step="done" />
+          <StepRow label={t.app.form.hashDone} detail={r.sha256} />
+          <StepRow label={t.app.form.saved} detail={`${r.id} · ${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}`} />
           <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-3">
             <TrustScore score={r.trustScore} />
             {r.verificationSummary && (
@@ -175,11 +147,7 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
               </p>
             )}
           </div>
-          {r.explorerUrl && (
-            <a href={r.explorerUrl} target="_blank" rel="noreferrer" className="block rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-3 text-center text-sm font-semibold text-violet-200">
-              {t.app.form.viewTx} <ExternalLink className="inline h-3.5 w-3.5" aria-hidden />
-            </a>
-          )}
+          <p className="text-center text-[11px] text-zinc-400">{t.app.form.footLater}</p>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => onDone(r.id)} className="rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-slate-950">{t.app.form.viewMap}</button>
             <button type="button" onClick={reset} className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-semibold">{t.app.form.newReport}</button>
@@ -346,20 +314,8 @@ export function ReportTab({ onDone }: { onDone: (id: string) => void }) {
               <Spinner /> {t.app.form.saving}
             </>
           )}
-          {step === "anchoring" && (
-            <>
-              <Spinner /> {t.app.form.anchoring}
-            </>
-          )}
           {step === "idle" && (address ? t.app.form.submit : t.app.form.activateSubmit)}
         </button>
-        <p className="text-center text-[11px] text-zinc-500">
-          {treasury?.funded === false
-            ? selfAnchor
-              ? t.app.form.footSelf
-              : t.app.form.footLater
-            : t.app.form.footReward(REWARD_SOL)}
-        </p>
       </div>
     </form>
   );
@@ -374,27 +330,26 @@ function Label({ n, text }: { n: number; text: string }) {
   );
 }
 
-function StepRow({ done, error, label, detail, mono }: { done: boolean; error?: string; label: string; detail?: string | null; mono?: boolean }) {
+function StepRow({ label, detail }: { label: string; detail: string }) {
   return (
     <div className="flex gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-3">
-      <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${done ? "bg-emerald-400 text-slate-950" : error ? "bg-rose-500 text-white" : "bg-slate-700"}`}>
-        {done ? <Check className="h-3.5 w-3.5" aria-hidden /> : error ? <AlertTriangle className="h-3.5 w-3.5" aria-hidden /> : <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-400 text-xs font-bold text-slate-950">
+        <Check className="h-3.5 w-3.5" aria-hidden />
       </span>
       <div className="min-w-0">
         <p className="text-sm font-semibold">{label}</p>
-        {detail && <p className={`break-all text-[11px] ${mono ? "font-mono" : ""} ${error && !done ? "text-rose-300" : "text-zinc-400"}`}>{detail}</p>}
+        <p className="break-all font-mono text-[11px] text-zinc-400">{detail}</p>
       </div>
     </div>
   );
 }
 
-function Stepper({ preparingPhoto, hasPhoto, step, anchored = false }: { preparingPhoto: boolean; hasPhoto: boolean; step: string; anchored?: boolean }) {
+function Stepper({ preparingPhoto, hasPhoto, step }: { preparingPhoto: boolean; hasPhoto: boolean; step: Step }) {
   const { t } = useLang();
   const STEPS = t.app.form.steps;
   const state = (i: number): "done" | "active" | "todo" => {
     if (i === 0) return preparingPhoto ? "active" : hasPhoto ? "done" : "todo";
-    if (i === 1) return step === "saving" ? "active" : step === "anchoring" || step === "done" ? "done" : "todo";
-    return step === "anchoring" ? "active" : step === "done" && anchored ? "done" : "todo";
+    return step === "saving" ? "active" : step === "done" ? "done" : "todo";
   };
   return (
     <ol className="flex items-center gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-2 backdrop-blur-md" aria-label={t.app.form.progress}>
