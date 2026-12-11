@@ -170,6 +170,7 @@ export async function deleteReport(id: string, wallet: string) {
   const sb = getSupabase();
   if (sb) {
     const { data, error } = await sb.rpc("delete_eco_report", { p_report: id, p_wallet: wallet });
+    if (error?.code === "PT409") throw new ApiError(409, "Conciliá el anclaje patrocinado antes de borrar el reporte.");
     if (error) throw error;
     return data === true;
   }

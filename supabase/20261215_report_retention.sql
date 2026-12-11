@@ -30,6 +30,9 @@ begin
     and id::text not like '00000000-0000-4000-8000-%'
   for update;
   if not found then return false; end if;
+  if exists (select from public.treasury_anchors where report_id = p_report and state = 'prepared') then
+    raise exception 'Sponsored anchor has not been reconciled' using errcode = 'PT409';
+  end if;
   perform public.queue_eco_photo(p_report, photo);
   update public.reports set deleted_at = now(), description = '', location_name = null,
     lat = 0, lng = 0, gps_accuracy = null, wallet_address = '', image_url = null,

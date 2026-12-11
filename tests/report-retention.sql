@@ -18,6 +18,17 @@ begin
     raise exception 'deletion internals are publicly accessible';
   end if;
   if public.delete_eco_report(target, 'other') then raise exception 'non-owner could delete'; end if;
+  update public.reports set status = 'verified' where id = target;
+  if not exists (select from public.reserve_eco_anchor(target, 'owner', 'pending-delete-test', 'bytes', 'block', 100, 5000000)) then
+    raise exception 'could not set up a pending sponsored anchor';
+  end if;
+  begin
+    perform public.delete_eco_report(target, 'owner');
+    raise exception 'deleted a report with a prepared sponsored anchor';
+  exception when sqlstate 'PT409' then
+    null;
+  end;
+  perform public.finish_eco_anchor(target, 'pending-delete-test', '/final', 5000000);
   if not public.delete_eco_report(target, 'owner') or public.delete_eco_report(target, 'owner') then
     raise exception 'author deletion failed or ran twice';
   end if;
