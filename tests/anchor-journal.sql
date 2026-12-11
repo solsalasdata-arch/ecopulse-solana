@@ -1,4 +1,4 @@
--- Run after schema.sql and the wallet/evidence/anchor migration on a disposable database.
+-- Run after schema.sql and all migrations on a disposable database.
 begin;
 
 insert into public.reports (id, category, severity, description, lat, lng, image_url, image_sha256, wallet_address, status, photo_verified, gps_accuracy)
@@ -57,9 +57,15 @@ begin
   end if;
 
   perform public.finish_eco_anchor(report_id_under_test, 'first', '/final', 5000000);
-  if not exists (select from public.reports r where r.id = report_id_under_test and r.tx_signature = 'first' and r.confirmations = 1)
+  if not exists (select from public.reports r where r.id = report_id_under_test and r.tx_signature = 'first' and r.confirmations = 1 and r.status = 'verified')
      or not exists (select from public.treasury_anchors a where a.report_id = report_id_under_test and a.state = 'finalized') then
     raise exception 'finalization did not persist atomically';
+  end if;
+
+  update public.reports set status = 'pending' where id = legacy;
+  perform public.finish_eco_anchor(legacy, 'self-paid', '/self', 0);
+  if not exists (select from public.reports r where r.id = legacy and r.tx_signature = 'self-paid' and r.status = 'pending') then
+    raise exception 'self-paid anchor changed verification status';
   end if;
 
   if not public.take_api_quota('test', 'one', 100, 1, 2)

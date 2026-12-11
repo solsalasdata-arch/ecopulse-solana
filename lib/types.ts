@@ -1,7 +1,7 @@
 export type Category = "fire" | "frost" | "drought" | "flood";
 export type Severity = "low" | "medium" | "high" | "critical";
 
-export type ReportStatus = "pending" | "verified" | "anchored";
+export type ReportStatus = "pending" | "verified";
 
 export interface ReportMetric {
   label: string;

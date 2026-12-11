@@ -4,6 +4,7 @@ import { LangToggle, reportTitle, timeAgoT, useLang } from "@/components/landing
 import { useEffect, useMemo, useState } from "react";
 import { BadgeCheck, Headphones, Link2, Square } from "lucide-react";
 import { bySeverity } from "@/lib/briefing";
+import { isActiveAlert } from "@/lib/alert-status";
 import { CATEGORIES, SEVERITIES } from "@/lib/categories";
 import { useReports } from "@/lib/client/reports";
 import { speak, stopSpeech } from "@/lib/client/speech";
@@ -12,7 +13,7 @@ import { ZONES, type Zone } from "@/lib/zones";
 import { SectionHeader, SeverityBadge, TrustScore, Waveform } from "./ui";
 
 export function AlertsTab({ onOpen }: { onOpen: (id: string) => void }) {
-  const { reports, loading } = useReports();
+  const { reports, loading, backend } = useReports();
   const toast = useToast();
   const { t, lang } = useLang();
   const [zone, setZone] = useState<Zone>("all");
@@ -24,10 +25,10 @@ export function AlertsTab({ onOpen }: { onOpen: (id: string) => void }) {
 
   const sorted = useMemo(
     () =>
-      reports
-        .filter(ZONES[zone].test)
+      (backend === "supabase" ? reports : [])
+        .filter((report) => ZONES[zone].test(report) && isActiveAlert(report))
         .sort(bySeverity),
-    [reports, zone],
+    [backend, reports, zone],
   );
 
   const counts = useMemo(() => {
@@ -58,6 +59,10 @@ export function AlertsTab({ onOpen }: { onOpen: (id: string) => void }) {
     <div className="h-full overflow-y-auto">
       <SectionHeader title={t.app.alerts.title} subtitle={t.app.alerts.subtitle} right={<LangToggle />} />
       <div className="space-y-4 p-4">
+        <p className="text-xs text-zinc-400">
+          {lang === "es" ? "Alertas ciudadanas recientes; no reemplazan los avisos oficiales." : "Recent citizen alerts do not replace official warnings."}{" "}
+          <a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noreferrer" className="underline">SMN Argentina</a>
+        </p>
         <button
           type="button"
           onClick={onBriefing}

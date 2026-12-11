@@ -227,7 +227,7 @@ export async function verifyReport(i: VerifyInput): Promise<VerifyResult> {
     if (!provincial) score = Math.min(score, 95);
     score = clamp(score);
     const lead = best.official
-      ? `Coincide con fuente ${SCOPE_LABEL[best.scope]}${best.scope === "provincial" && jurisdiction ? ` de ${jurisdiction}` : ""} (${hostOf(best.url)}): ${best.title}`
+      ? `Fuente relacionada (${SCOPE_LABEL[best.scope]}): ${best.title}. No confirma el incidente.`
       : `Firecrawl halló ${matches.length} fuente(s) recientes de ${CATEGORIES[i.category].short.toLowerCase()} en ${jurisdiction ?? "la zona"}; principal: ${hostOf(best.url)}.`;
     return {
       trustScore: score,
