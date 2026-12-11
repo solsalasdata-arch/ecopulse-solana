@@ -55,9 +55,9 @@ test("a production runtime fails closed without durable storage or explicit demo
 
 test("demo signs a report, publishes matching evidence and keeps it out of operational briefings", async () => {
   await withServer(true, async (base) => {
-    async function api(path: string, body?: object) {
+    async function api(path: string, body?: object, method = "POST") {
       const response = await fetch(base + path, body ? {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       } : undefined);
       return { status: response.status, body: await response.json() };
     }
@@ -66,6 +66,11 @@ test("demo signs a report, publishes matching evidence and keeps it out of opera
     const listing = await api("/api/reports");
     assert.equal(listing.body.backend, "memory");
     assert.equal(listing.body.reports.length, 8);
+    const first = await api("/api/reports?limit=3");
+    const second = await api(`/api/reports?limit=3&cursor=${first.body.nextCursor}`);
+    assert.deepEqual([...first.body.reports, ...second.body.reports].map((r) => r.id), listing.body.reports.slice(0, 6).map((r: { id: string }) => r.id));
+    assert.equal((await api("/api/reports?limit=51")).status, 400);
+    assert.equal((await api("/api/reports?cursor=bad")).status, 400);
     const issued = await api("/api/wallet/challenge", { action: "report:create", walletAddress });
     assert.equal(issued.status, 200);
     const challenge: WalletChallenge = issued.body.challenge;
@@ -94,5 +99,20 @@ test("demo signs a report, publishes matching evidence and keeps it out of opera
     assert.match(voice.body.text, /sin alertas ciudadanas vigentes/);
     assert.doesNotMatch(voice.body.text, /Calilegua|incendio/);
     assert.equal((await api("/api/solana/anchor")).body.configured, false);
+
+    const reportUrl = `/api/reports/${id}`;
+    assert.equal((await api(reportUrl, { walletAddress, proof: payload.proof }, "DELETE")).status, 401);
+    for (const signer of [nacl.sign.keyPair(), wallet]) {
+      const address = bs58.encode(signer.publicKey);
+      const issued = await api("/api/wallet/challenge", { action: "report:delete", reportId: id, walletAddress: address });
+      assert.equal(issued.status, 200);
+      const challenge: WalletChallenge = issued.body.challenge;
+      const signature = bs58.encode(nacl.sign.detached(Buffer.from(challengeMessage(challenge)), signer.secretKey));
+      const deletion = { walletAddress: address, proof: { nonce: challenge.nonce, signature } };
+      assert.equal((await api(reportUrl, deletion, "DELETE")).status, signer === wallet ? 200 : 404);
+      assert.equal((await api(reportUrl, deletion, "DELETE")).status, 401);
+    }
+    assert.equal((await api(reportUrl)).status, 404);
+    assert.ok(!(await api("/api/reports")).body.reports.some((report: { id: string }) => report.id === id));
   });
 });

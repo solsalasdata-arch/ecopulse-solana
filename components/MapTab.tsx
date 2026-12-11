@@ -9,6 +9,7 @@ import { BASEMAPS, type BasemapKey } from "@/lib/tiles";
 import { useReports } from "@/lib/client/reports";
 import type { Category } from "@/lib/types";
 import { ReportSheet } from "./ReportSheet";
+import { LoadMoreReports } from "./LoadMoreReports";
 import { DevnetBadge } from "./ui";
 import { WalletChip } from "./WalletChip";
 
@@ -142,6 +143,7 @@ export function MapTab({ focusId, onFocusHandled, active }: { focusId: string | 
         })}
       </div>
 
+      {!selected && <LoadMoreReports className="absolute bottom-4 left-3 z-[500]" />}
       {selected && <ReportSheet report={selected} onClose={() => setSelectedId(null)} />}
     </div>
   );

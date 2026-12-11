@@ -14,10 +14,11 @@ import { CategoryBadge, SeverityBadge, Spinner, TrustScore, Waveform } from "./u
 
 export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose: () => void }) {
   const { address, connectDemo, balance, sendMemo, signMessage } = useWallet();
-  const { confirm, anchor, anchorStates, hasPendingAnchor, treasury } = useReports();
+  const { confirm, remove, anchor, anchorStates, hasPendingAnchor, treasury } = useReports();
   const toast = useToast();
   const { t, lang } = useLang();
   const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [photo, setPhoto] = useState<{ id: string; url: string } | null>(null);
   const anchorState = anchorStates[r.id]?.status;
@@ -57,6 +58,23 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
       toast(e instanceof Error ? e.message : t.app.sheet.confirmFail, "error");
     } finally {
       setConfirming(false);
+    }
+  };
+
+  const onDelete = async () => {
+    if (!address || !isOwn || deleting || r.source !== "citizen") return;
+    if (!window.confirm(lang === "es"
+      ? "¿Borrar este reporte? Se retirará del mapa y la foto quedará en cola para borrado. Lo publicado en Solana no se puede retirar."
+      : "Delete this report? It will be removed from the map and its photo queued for deletion. Solana records cannot be removed.")) return;
+    setDeleting(true);
+    try {
+      await remove(r.id, address, signMessage);
+      onClose();
+      toast(lang === "es" ? "Reporte borrado" : "Report deleted", "success");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : (lang === "es" ? "No se pudo borrar" : "Could not delete"), "error");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -120,6 +138,11 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
           <p className="mt-1 text-xs text-zinc-400">
             {r.confirmations} {t.app.sheet.confirmations} · SHA-256 <span className="font-mono text-slate-300">{r.sha256.slice(0, 10)}…</span>
           </p>
+          {!!r.corroborations && (
+            <p className="mt-1 text-xs text-zinc-400">
+              {r.corroborations} {lang === "es" ? "wallet(s) con reportes cercanos en tiempo y distancia" : "wallet(s) with reports close in time and distance"}
+            </p>
+          )}
           {r.verificationSummary && (
             <div className="mt-2 flex gap-2 rounded-xl bg-slate-950/60 p-2 text-xs text-slate-300">
               <ShieldCheck className={`mt-0.5 h-4 w-4 shrink-0 ${r.status === "pending" ? "text-amber-300" : "text-emerald-400"}`} aria-hidden />
@@ -180,6 +203,12 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
                   : anchorBlocked
                     ? t.app.sheet.noFunds
                     : t.app.sheet.anchor}
+            </button>
+          )}
+          {isOwn && r.source === "citizen" && (
+            <button type="button" onClick={onDelete} disabled={deleting || confirming || anchorState === "pending"}
+              className="mt-3 w-full rounded-xl border border-rose-400/30 px-3 py-2 text-xs text-rose-300 disabled:opacity-50">
+              {deleting ? (lang === "es" ? "Borrando…" : "Deleting…") : (lang === "es" ? "Borrar mi reporte" : "Delete my report")}
             </button>
           )}
           {r.walletAddress && (

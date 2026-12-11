@@ -11,6 +11,7 @@ import { useReports } from "@/lib/client/reports";
 import { useToast } from "@/lib/client/toast";
 import { useWallet } from "@/lib/client/wallet";
 import { SolanaGlyph } from "./ReportSheet";
+import { LoadMoreReports } from "./LoadMoreReports";
 import { SectionHeader, Spinner, TrustScore } from "./ui";
 
 export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
@@ -180,6 +181,7 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
           )}
         </section>
 
+        <LoadMoreReports />
         {/* Export */}
         <section className="rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md p-4">
           <h2 className="text-sm font-bold">{t.app.impact.export}</h2>

@@ -26,6 +26,7 @@ export interface EcoReport {
   verificationSource: string | null;
   status: ReportStatus;
   confirmations: number;
+  corroborations?: number;
   confirmedBy: string[];
   gpsAccuracy: number | null;
   metrics: ReportMetric[];

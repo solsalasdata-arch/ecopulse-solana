@@ -1,0 +1,38 @@
+begin;
+insert into public.reports (id, category, severity, description, lat, lng, location_name, gps_accuracy, image_sha256, image_url, wallet_address, photo_verified, created_at, confirmed_by)
+values
+  ('e0000000-0000-4000-8000-000000000001', 'fire', 'high', 'sensitive', -25, -65, 'private', 10, 'delete-hash',
+    'https://example.test/storage/v1/object/public/photos/2026-01-01/e0000000-0000-4000-8000-000000000001.jpg',
+    'owner', true, now(), array['voter']),
+  ('e0000000-0000-4000-8000-000000000002', 'fire', 'high', 'keep', -25, -65, null, null, 'expire-hash',
+    'https://example.test/storage/v1/object/public/photos/2026-01-01/e0000000-0000-4000-8000-000000000002.jpg',
+    'owner', true, now() - interval '91 days', '{}');
+
+do $$
+declare
+  target constant uuid := 'e0000000-0000-4000-8000-000000000001';
+  expired constant uuid := 'e0000000-0000-4000-8000-000000000002';
+begin
+  if has_function_privilege('anon', 'public.delete_eco_report(uuid,text)', 'execute')
+     or has_table_privilege('anon', 'public.report_photo_removals', 'select') then
+    raise exception 'deletion internals are publicly accessible';
+  end if;
+  if public.delete_eco_report(target, 'other') then raise exception 'non-owner could delete'; end if;
+  if not public.delete_eco_report(target, 'owner') or public.delete_eco_report(target, 'owner') then
+    raise exception 'author deletion failed or ran twice';
+  end if;
+  if not exists (select from public.reports where id = target and deleted_at is not null and lat = 0 and lng = 0
+     and wallet_address = '' and description = '' and location_name is null and gps_accuracy is null
+     and image_url is null and confirmed_by = '{}' and image_sha256 = 'delete-hash')
+     or exists (select from public.confirm_eco_report(target, 'other')) then
+    raise exception 'tombstone exposed personal fields or accepted confirmation';
+  end if;
+  if public.retire_eco_photos() <> 1 or public.retire_eco_photos() <> 0 then
+    raise exception 'photo expiry failed or ran twice';
+  end if;
+  if not exists (select from public.reports where id = expired and deleted_at is null and image_url is null and description = 'keep')
+     or (select count(*) from public.report_photo_removals where bucket = 'photos') <> 2 then
+    raise exception 'photo cleanup queue lost an object or retired the report';
+  end if;
+end $$;
+rollback;

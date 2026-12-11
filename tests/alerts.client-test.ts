@@ -25,6 +25,7 @@ test("briefings exclude demo, stale, unsupported and merely anchored reports", (
   assert.match(buildBriefing(excluded, "NOA"), /sin alertas ciudadanas vigentes/);
   assert.match(buildBriefing([...excluded, active], "NOA"), /Lugar ciudadano/);
   assert.match(buildBriefing([{ ...active, severity: "low" }], "NOA"), /incendio baja en Lugar ciudadano/);
+  assert.ok(isActiveAlert({ ...active, confirmations: 0, corroborations: 1 }, now));
 });
 
 test("critical demo reports remain visible as samples and never count as operational", () => {

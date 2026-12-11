@@ -6,6 +6,7 @@ import { getSupabase } from "./supabase";
 const LIMITS = {
   challenge: [24, 240],
   report: [4, 60],
+  delete: [6, 90],
   confirm: [12, 240],
   anchor: [6, 90],
   anchorStatus: [30, 600],

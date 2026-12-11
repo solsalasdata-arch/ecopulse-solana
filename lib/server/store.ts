@@ -6,11 +6,13 @@ import { approximateCoordinate } from "../report-location";
 import { bumpTrustScore } from "../trust";
 import type { EcoReport } from "../types";
 import { ApiError } from "./http";
+import { compareMemoryReports, encodeReportCursor, REPORT_PAGE_SIZE, type ReportCursor } from "./report-pagination";
 import { getSupabase, SUPABASE_BUCKET } from "./supabase";
 
 export type StorageBackend = "supabase" | "memory";
 
 const TABLE = "reports";
+const PHOTO_TTL_MS = 90 * 24 * 3_600_000;
 
 /** Exact column set of `public.reports` in Supabase. */
 type Row = {
@@ -101,7 +103,7 @@ function fromRow(row: Row): EcoReport {
     lat,
     lng,
     locationName,
-    imageUrl: row.image_url,
+    imageUrl: isSeedId(row.id) || Date.now() - Date.parse(row.created_at) < PHOTO_TTL_MS ? row.image_url : null,
     photoVerified: row.photo_verified,
     sha256: row.image_sha256,
     walletAddress: isSeedId(row.id) && row.wallet_address === TREASURY_PUBLIC_KEY ? null : row.wallet_address,
@@ -124,32 +126,57 @@ function fromRow(row: Row): EcoReport {
   };
 }
 
-export async function listReports(): Promise<{ reports: EcoReport[]; backend: StorageBackend }> {
+export async function listReports({ limit = REPORT_PAGE_SIZE, cursor = null }: { limit?: number; cursor?: ReportCursor | null } = {}) {
   const sb = getSupabase();
+  let reports: EcoReport[];
   if (sb) {
-    const { data, error } = await sb.from(TABLE).select("*").not("id", "in", `(${[...seeds().keys()].join(",")})`).order("created_at", { ascending: false }).limit(500);
+    let query = sb.from(TABLE).select("*").is("deleted_at", null).not("id", "in", `(${[...seeds().keys()].join(",")})`);
+    if (cursor) query = query.or(`created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`);
+    const { data, error } = await query.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1);
     if (error) throw error;
-    return { reports: (data as Row[]).map(fromRow), backend: "supabase" };
+    reports = (data as Row[]).map(fromRow);
+  } else {
+    reports = [...memory().values()].sort(compareMemoryReports)
+      .filter((report) => !cursor || compareMemoryReports(report, cursor) > 0).slice(0, limit + 1);
   }
-  const reports = Array.from(memory().values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return { reports, backend: "memory" };
+  const backend: StorageBackend = sb ? "supabase" : "memory";
+  const next = reports.length > limit ? reports[limit - 1] : null;
+  reports = reports.slice(0, limit);
+  if (sb && reports.length) {
+    const { data, error } = await sb.rpc("eco_corroborations", { p_ids: reports.map((r) => r.id) });
+    if (error) throw error;
+    const counts = new Map((data as { report_id: string; corroborations: number }[]).map((row) => [row.report_id, row.corroborations]));
+    reports = reports.map((r) => ({ ...r, corroborations: counts.get(r.id) ?? 0 }));
+  }
+  return { reports, backend, nextCursor: next ? encodeReportCursor(next) : null, next };
 }
 
 export async function getReport(id: string): Promise<EcoReport | null> {
   const sb = getSupabase();
   if (sb) {
     if (isSeedId(id)) return null;
-    const { data, error } = await sb.from(TABLE).select("*").eq("id", id).maybeSingle();
+    const { data, error } = await sb.from(TABLE).select("*").eq("id", id).is("deleted_at", null).maybeSingle();
     if (error) throw error;
     return data ? fromRow(data as Row) : null;
   }
   return memory().get(id) ?? null;
 }
 
+export async function deleteReport(id: string, wallet: string) {
+  const sb = getSupabase();
+  if (sb) {
+    const { data, error } = await sb.rpc("delete_eco_report", { p_report: id, p_wallet: wallet });
+    if (error) throw error;
+    return data === true;
+  }
+  const report = memory().get(id);
+  return report?.source === "citizen" && report.walletAddress === wallet && memory().delete(id);
+}
+
 export async function findCitizenReportByHash(sha256: string): Promise<EcoReport | null> {
   const sb = getSupabase();
   if (sb) {
-    const { data, error } = await sb.from(TABLE).select("*").eq("image_sha256", sha256).eq("photo_verified", true).maybeSingle();
+    const { data, error } = await sb.from(TABLE).select("*").eq("image_sha256", sha256).eq("photo_verified", true).is("deleted_at", null).maybeSingle();
     if (error) throw error;
     return data ? fromRow(data as Row) : null;
   }

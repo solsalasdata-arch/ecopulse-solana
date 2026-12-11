@@ -12,8 +12,8 @@ PWA mobile-first para reportar y verificar eventos ambientales (incendios, helad
 | --- | --- |
 | **Mapa** | Leaflet con mapas Esri y selector de vista satelital. La ficha carga la foto al abrirse; el listado se actualiza cada 30 segundos y avisa cuando falla la actualización. |
 | **Reportar** | Cámara (`capture="environment"`), GPS automático con selector manual en mapa, categoría, severidad y descripción. Validación y SHA-256 de la foto publicada en el servidor. |
-| **Alertas** | Solo reportes ciudadanos del almacenamiento persistente con foto validada, estado verificado, al menos una confirmación y antigüedad menor a 24 h (incendio o inundación), 48 h (helada) o 7 días (sequía). El briefing menciona hasta tres alertas relevantes y no sustituye los avisos oficiales. |
-| **Impacto** | Saldo Devnet, historial, recompensas cobradas y exportación de la vista cargada (hasta los 500 reportes persistentes más recientes; GeoJSON / CSV). |
+| **Alertas** | Solo reportes ciudadanos del almacenamiento persistente con foto validada, estado verificado, al menos una confirmación o corroboración, y antigüedad menor a 24 h (incendio o inundación), 48 h (helada) o 7 días (sequía). La corroboración cuenta wallets distintas de la autora y de las que ya confirmaron, con reportes de la misma categoría, foto validada, hasta 6 horas de diferencia y hasta 5 km. El briefing menciona hasta tres alertas relevantes y no sustituye los avisos oficiales. |
+| **Impacto** | Saldo Devnet, historial, recompensas cobradas y exportación de las páginas cargadas (GeoJSON / CSV). Usá «Cargar más reportes» en mapa, alertas o impacto. |
 
 - **Judge Mode**: Demo Wallet Devnet en 1 clic (`Keypair.generate()` en `localStorage`) o Phantom / Solflare.
 - Badge **Solana Devnet Live** en el header, que abre la Treasury en Explorer.
@@ -28,8 +28,8 @@ Next.js 16 (App Router) · TypeScript · Tailwind · Leaflet/react-leaflet · lu
 
 | Endpoint | Descripción |
 | --- | --- |
-| `GET/POST /api/reports` | Lista / crea reportes. El servidor valida y almacena la foto; el listado público no incluye URLs de fotos ciudadanas ni sus bytes. |
-| `GET /api/reports/[id]` | Devuelve la URL pública de la foto del reporte individual para su ficha. |
+| `GET/POST /api/reports` | Lista / crea reportes. GET devuelve 25 por defecto (`?limit=1..50`), más recientes primero. Pasá `nextCursor` como `cursor` en la siguiente petición hasta que sea nulo. El listado público no incluye URLs de fotos ciudadanas ni sus bytes. |
+| `GET/DELETE /api/reports/[id]` | Lee la URL pública de la foto, si aún está disponible, o retira el reporte con un desafío `report:delete` firmado por la wallet autora. |
 | `POST /api/reports/[id]/confirm` | Confirmación ciudadana (sube el Trust Score). |
 | `POST /api/verify` | `{ category, location_name, description, lat, lng }` → Firecrawl Search (timeout 6 s) → `trust_score`, `verification_summary`, `verification_source`. Fallback heurístico: validación geográfica, integridad SHA-256, precisión GPS y coherencia de la descripción. |
 | `POST /api/voice` | Briefing en español (≤45 palabras) con las 3 alertas más severas → ElevenLabs TTS `eleven_multilingual_v2` (`audio/mpeg`). Sin key responde JSON y el cliente usa `speechSynthesis`. |
@@ -41,6 +41,8 @@ Next.js 16 (App Router) · TypeScript · Tailwind · Leaflet/react-leaflet · lu
 En un proyecto nuevo, aplicá [`supabase/schema.sql`](supabase/schema.sql) para la tabla y el bucket público y después los archivos `supabase/20*.sql` en orden de nombre. En una instalación que ya aplicó el Bloque 1, aplicá [`20261212_operational_reports.sql`](supabase/20261212_operational_reports.sql) y [`20261213_private_report_rows.sql`](supabase/20261213_private_report_rows.sql) **antes** del despliegue. Las filas dejan de ser accesibles directamente a roles públicos y el navegador actualiza desde la API. Las confirmaciones ya se guardan atómicamente en Supabase. Un memo no verifica un incidente: reportes históricos con estado `anchored` pasan a verificación pendiente salvo si su firma coincide con un pago patrocinado finalizado, que conserva la verificación previa. La firma y la recompensa se conservan en ambos casos.
 
 Si queda un pago reservado, reintentá desde la wallet del dueño para conciliar la firma existente. Ante una transacción expirada o con error finalizado, el sistema conserva el intento para revisión operativa y no genera un segundo pago automáticamente. En un anclaje autofinanciado se guarda en el navegador la firma que devolvió el RPC para reintentar en la misma wallet y navegador sin enviar otra transacción. No borres el almacenamiento local hasta conciliarla.
+
+Si ya aplicaste `20261213`, aplicá [`20261214_report_corroboration.sql`](supabase/20261214_report_corroboration.sql) y [`20261215_report_retention.sql`](supabase/20261215_report_retention.sql), en ese orden, **antes** de desplegar esta versión.
 
 ## Correr localmente
 
@@ -64,15 +66,21 @@ En [`.env.example`](.env.example): `ECOPULSE_DEMO_MODE`, `SUPABASE_URL`, `SUPABA
 2. Cargá la URL y service role de Supabase como variables de servidor. Para una preview sin integraciones, configurá solo `ECOPULSE_DEMO_MODE=1`.
 3. Si necesitás probar recompensas, generá una tesorería exclusiva de Devnet (`npm run treasury:generate`), verificá que ambos RPC apunten a Devnet y financiá solo con SOL de prueba. Para rotar la clave, conciliá antes las reservas pendientes, configurá la nueva clave y dirección pública, y retiralas del entorno anterior. Revocá las demás claves rotadas en sus proveedores.
 
-Las fotos individuales, descripciones y direcciones de wallet siguen siendo públicas; evitá incluir datos sensibles. El listado redondea todas las coordenadas sin modificar los registros históricos; los reportes nuevos guardan las coordenadas ya redondeadas y el JPEG publicado elimina metadatos. Las exportaciones omiten direcciones y enlaces de fotos. En cadena queda un memo versionado con el ID, categoría y hash, no la foto ni las coordenadas, y la transacción puede vincularse con la wallet. Antes de abrir el piloto, definí retención, moderación y borrado de filas y objetos; borrar en Supabase no retira un memo de Solana.
+Las fotos individuales, descripciones y direcciones de wallet siguen siendo públicas; evitá incluir datos sensibles. El listado redondea todas las coordenadas sin modificar los registros históricos; los reportes nuevos guardan las coordenadas ya redondeadas y el JPEG publicado elimina metadatos. Las exportaciones omiten direcciones y enlaces de fotos.
+
+### Retención y borrado
+
+La API deja de mostrar fotos ciudadanas a los 90 días. Para borrar los objetos del bucket, programá `npm run reports:clean-photos` al menos una vez al día en un entorno privado con las credenciales de Supabase del servidor. Si el trabajo falla, revisá el error y reintentá: la cola de objetos persiste hasta confirmar el borrado. Hasta que el trabajo borre el objeto, un enlace público obtenido antes puede seguir funcionando. Las fotos semilla no vencen.
+
+Desde la ficha, la wallet autora puede firmar «Borrar mi reporte». Se retira inmediatamente de la API y se limpia la ubicación, el texto, la wallet autora y la lista de confirmaciones de su fila; su foto se encola para borrado. Se conserva un registro privado con ID, hash y datos de anclaje para evitar duplicados y pagos repetidos. No se retiran copias exportadas ni memos en Solana: en cadena queda el ID, categoría y hash, y la transacción puede vincularse con la wallet. En demo el borrado solo afecta a la memoria.
 
 ## Checks y trabajo sin conexión
 
 `npm run lint`, `npm test`, `npm run build`, `npm run typecheck` y `npm run test:smoke` (después del build). CI usa Node 22, instala desde el lockfile y prueba también las migraciones con PostgreSQL desechable. El build usa tipografías del sistema y no descarga fuentes.
 
-El service worker conserva la interfaz, no los reportes privados ni tiles de terceros. La pestaña abierta conserva temporalmente su última lectura y avisa si no se pudo actualizar; no hay borradores persistentes ni envío automático sin conexión.
+El service worker conserva la interfaz, no los reportes privados ni tiles de terceros. Si estás sin conexión, «Guardar borrador» conserva una foto, ubicación aproximada y campos del reporte en este navegador por hasta siete días, hasta publicarlo o descartarlo. No se guarda la wallet ni la firma en el borrador. Volvé a la pestaña Reportar con conexión y publicalo manualmente: solo entonces se pide la firma. No se envía nada al reconectar automáticamente.
 
-`npm audit --omit=dev` mantiene cuatro hallazgos moderados en la cadena `@solana/web3.js → jayson → stream-json/uuid`. La última rama 1.x sigue usando `jayson@^4.3.0`; no aplicar `npm audit fix --force` sin una migración de SDK y pruebas de wallets, RPC y anclajes.
+Se conserva `@solana/web3.js` 1.x. El override acotado a su dependencia `jayson` usa la versión 5.1.0, que ya no depende de las versiones afectadas de `stream-json` y `uuid`.
 
 ## Créditos de fotos
 

@@ -1,4 +1,4 @@
-export const WALLET_ACTIONS = ["report:create", "report:confirm", "report:anchor"] as const;
+export const WALLET_ACTIONS = ["report:create", "report:confirm", "report:anchor", "report:delete"] as const;
 export type WalletAction = (typeof WALLET_ACTIONS)[number];
 export type WalletProof = { nonce: string; signature: string };
 export type SignMessage = (message: Uint8Array, address: string) => Promise<Uint8Array>;

@@ -15,6 +15,9 @@ interface ReportsState {
   reports: EcoReport[];
   backend: "supabase" | "memory" | null;
   loading: boolean;
+  loadingMore: boolean;
+  hasMore: boolean;
+  loadMore: () => Promise<void>;
   stale: boolean;
   updatedAt: number | null;
   treasury: { configured: boolean; funded: boolean; address: string | null } | null;
@@ -22,12 +25,19 @@ interface ReportsState {
   refresh: () => Promise<void>;
   submit: (input: NewReportInput, signMessage: SignMessage) => Promise<EcoReport>;
   confirm: (id: string, wallet: string, signMessage: SignMessage) => Promise<EcoReport>;
+  remove: (id: string, wallet: string, signMessage: SignMessage) => Promise<void>;
   hasPendingAnchor: (id: string, wallet: string) => boolean;
   /** Treasury pays fee + reward when funded; otherwise `sendMemo` lets the reporter wallet anchor it (no reward). */
   anchor: (id: string, wallet: string, signMessage: SignMessage, sendMemo?: SendMemo) => Promise<EcoReport>;
 }
 
 const Ctx = createContext<ReportsState | null>(null);
+
+type Page = { reports: EcoReport[]; backend: "supabase" | "memory"; nextCursor: string | null };
+
+function fetchPage(cursor?: string) {
+  return api<Page>(`/api/reports${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`, { cache: "no-store" });
+}
 
 function pendingAnchorKey(id: string, wallet: string) {
   return `ecopulse:pending-anchor:${wallet}:${id}`;
@@ -56,6 +66,8 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
   const [reports, setReports] = useState<EcoReport[]>([]);
   const [backend, setBackend] = useState<ReportsState["backend"]>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [treasury, setTreasury] = useState<ReportsState["treasury"]>(null);
@@ -64,23 +76,37 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
   const reportsRef = useRef<EcoReport[]>([]);
   const selfSignatures = useRef(new Map<string, SubmittedSelfAnchor>());
   const anchoring = useRef(new Set<string>());
+  const pages = useRef(1);
+  const fetching = useRef(false);
+  const revision = useRef(0);
   reportsRef.current = reports;
 
   const upsert = useCallback((r: EcoReport) => {
+    revision.current++;
     reportsRef.current = [r, ...reportsRef.current.filter((p) => p.id !== r.id)];
     setReports((prev) => {
       const i = prev.findIndex((p) => p.id === r.id);
       if (i === -1) return [r, ...prev];
       const next = prev.slice();
-      next[i] = r;
+      next[i] = { ...r, corroborations: r.corroborations ?? prev[i].corroborations };
       return next;
     });
   }, []);
 
   const refresh = useCallback(async () => {
+    if (fetching.current) return;
+    fetching.current = true;
+    const version = revision.current;
     try {
-      const data = await api<{ reports: EcoReport[]; backend: "supabase" | "memory" }>("/api/reports", { cache: "no-store" });
-      setReports(data.reports);
+      let data = await fetchPage();
+      const loaded = [...data.reports];
+      for (let i = 1; i < pages.current && data.nextCursor; i++) {
+        data = await fetchPage(data.nextCursor);
+        loaded.push(...data.reports);
+      }
+      if (version !== revision.current) return;
+      setReports(loaded);
+      setNextCursor(data.nextCursor);
       setBackend(data.backend);
       setUpdatedAt(Date.now());
       setStale(false);
@@ -88,9 +114,30 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
       setStale(true);
       throw error;
     } finally {
+      fetching.current = false;
       setLoading(false);
     }
   }, []);
+
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || fetching.current) return;
+    fetching.current = true;
+    setLoadingMore(true);
+    const version = revision.current;
+    try {
+      const data = await fetchPage(nextCursor);
+      if (version !== revision.current) return;
+      setReports((previous) => {
+        const seen = new Set(previous.map((report) => report.id));
+        return [...previous, ...data.reports.filter((report) => !seen.has(report.id))];
+      });
+      setNextCursor(data.nextCursor);
+      pages.current++;
+    } finally {
+      fetching.current = false;
+      setLoadingMore(false);
+    }
+  }, [nextCursor]);
 
   const refreshTreasury = useCallback(() => {
     return api<{ configured: boolean; funded: boolean; treasury: string | null }>("/api/solana/anchor")
@@ -202,9 +249,19 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
     [upsert],
   );
 
+  const remove = useCallback(async (id: string, wallet: string, signMessage: SignMessage) => {
+    const proof = await walletProof("report:delete", id, wallet, signMessage);
+    await api(`/api/reports/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      body: JSON.stringify({ walletAddress: wallet, proof }),
+    });
+    revision.current++;
+    setReports((previous) => previous.filter((report) => report.id !== id));
+  }, []);
+
   const value = useMemo(
-    () => ({ reports, backend, loading, stale, updatedAt, treasury, anchorStates, refresh, submit, confirm, hasPendingAnchor, anchor }),
-    [reports, backend, loading, stale, updatedAt, treasury, anchorStates, refresh, submit, confirm, hasPendingAnchor, anchor],
+    () => ({ reports, backend, loading, loadingMore, hasMore: nextCursor !== null, loadMore, stale, updatedAt, treasury, anchorStates, refresh, submit, confirm, remove, hasPendingAnchor, anchor }),
+    [reports, backend, loading, loadingMore, nextCursor, loadMore, stale, updatedAt, treasury, anchorStates, refresh, submit, confirm, remove, hasPendingAnchor, anchor],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

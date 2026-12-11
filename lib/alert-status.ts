@@ -9,7 +9,7 @@ export function isWithinAlertWindow(report: EcoReport, now = Date.now()) {
 
 export function isActiveAlert(report: EcoReport, now = Date.now()) {
   return report.source === "citizen" && report.status === "verified" &&
-    report.photoVerified && report.confirmations > 0 && isWithinAlertWindow(report, now);
+    report.photoVerified && (report.confirmations > 0 || (report.corroborations ?? 0) > 0) && isWithinAlertWindow(report, now);
 }
 
 export function isOperationalAlert(report: EcoReport, backend: "supabase" | "memory" | null, stale: boolean, now = Date.now()) {
