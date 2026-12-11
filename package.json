@@ -10,6 +10,7 @@
     "lint": "eslint --ext .ts,.tsx app components lib",
     "typecheck": "tsc --noEmit",
     "test": "tsx --conditions=react-server --test tests/*.test.ts && tsx --test tests/*.client-test.ts",
+    "test:smoke": "tsx --test tests/demo.smoke.ts",
     "treasury:generate": "node scripts/generate-treasury.mjs"
   },
   "engines": {

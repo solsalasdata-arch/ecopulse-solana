@@ -4,7 +4,7 @@ import { buildSeedReports, isSeedId } from "../seed";
 import { TREASURY_PUBLIC_KEY } from "../config";
 import { approximateCoordinate } from "../report-location";
 import { bumpTrustScore } from "../trust";
-import type { EcoReport, ReportStatus } from "../types";
+import type { EcoReport } from "../types";
 import { ApiError } from "./http";
 import { getSupabase, SUPABASE_BUCKET } from "./supabase";
 
@@ -37,8 +37,6 @@ type Row = {
   explorer_url: string | null;
   created_at: string;
 };
-
-const STATUSES: ReportStatus[] = ["pending", "verified", "anchored"];
 
 function toRow(r: EcoReport): Row {
   return {
@@ -73,7 +71,6 @@ function toRow(r: EcoReport): Row {
 const g = globalThis as unknown as {
   __ecopulseMemory?: Map<string, EcoReport>;
   __ecopulseSeeds?: Map<string, EcoReport>;
-  __ecopulseSupabaseSeeded?: boolean;
 };
 
 function seeds(): Map<string, EcoReport> {
@@ -111,7 +108,7 @@ function fromRow(row: Row): EcoReport {
     trustScore: Number(row.trust_score ?? 0),
     verificationSummary: row.verification_summary,
     verificationSource: row.verification_source,
-    status: STATUSES.includes(row.status as ReportStatus) ? (row.status as ReportStatus) : signature ? "anchored" : "pending",
+    status: row.status === "verified" ? "verified" : "pending",
     confirmations: Number(row.confirmations ?? 0),
     confirmedBy: row.confirmed_by ?? [],
     gpsAccuracy,
@@ -127,23 +124,10 @@ function fromRow(row: Row): EcoReport {
   };
 }
 
-async function ensureSupabaseSeed() {
-  const sb = getSupabase();
-  if (!sb || g.__ecopulseSupabaseSeeded) return;
-  const { count, error } = await sb.from(TABLE).select("id", { count: "exact", head: true });
-  if (error) throw error;
-  if (!count) {
-    const { error: insErr } = await sb.from(TABLE).upsert(Array.from(seeds().values()).map(toRow), { ignoreDuplicates: true });
-    if (insErr) throw insErr;
-  }
-  g.__ecopulseSupabaseSeeded = true;
-}
-
 export async function listReports(): Promise<{ reports: EcoReport[]; backend: StorageBackend }> {
   const sb = getSupabase();
   if (sb) {
-    await ensureSupabaseSeed();
-    const { data, error } = await sb.from(TABLE).select("*").order("created_at", { ascending: false }).limit(500);
+    const { data, error } = await sb.from(TABLE).select("*").not("id", "in", `(${[...seeds().keys()].join(",")})`).order("created_at", { ascending: false }).limit(500);
     if (error) throw error;
     return { reports: (data as Row[]).map(fromRow), backend: "supabase" };
   }
@@ -154,6 +138,7 @@ export async function listReports(): Promise<{ reports: EcoReport[]; backend: St
 export async function getReport(id: string): Promise<EcoReport | null> {
   const sb = getSupabase();
   if (sb) {
+    if (isSeedId(id)) return null;
     const { data, error } = await sb.from(TABLE).select("*").eq("id", id).maybeSingle();
     if (error) throw error;
     return data ? fromRow(data as Row) : null;
@@ -217,7 +202,7 @@ export async function finishAnchor(id: string, signature: string, explorerUrl: s
   const report = memory().get(id);
   if (!report) throw new ApiError(404, "Reporte no encontrado");
   if (report.signature && report.signature !== signature) throw new ApiError(409, "El reporte ya tiene otro anclaje");
-  const updated = { ...report, signature, explorerUrl, rewardLamports, status: "anchored" } satisfies EcoReport;
+  const updated = { ...report, signature, explorerUrl, rewardLamports } satisfies EcoReport;
   memory().set(id, updated);
   return updated;
 }

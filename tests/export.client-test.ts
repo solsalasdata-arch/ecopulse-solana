@@ -30,3 +30,9 @@ test("public serialization and both exports round seed coordinates without chang
   assert.deepEqual(toGeoJSON([report]).features[0].geometry.coordinates, [-64.85, -23.74]);
   assert.match(toCSV([report]), /,-23\.74,-64\.85,/);
 });
+
+test("CSV neutralizes user formulas without changing negative numeric coordinates", () => {
+  const report = { ...buildSeedReports()[0], title: "=1+1", description: "  @SUM(1)" };
+  const csv = toCSV([report]);
+  assert.ok(csv.includes(",'=1+1,'  @SUM(1),-23.74,-64.85,"));
+});

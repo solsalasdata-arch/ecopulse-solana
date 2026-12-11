@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
+import bs58 from "bs58";
+import nacl from "tweetnacl";
+import { challengeMessage, type WalletChallenge } from "../lib/wallet-proof";
+
+async function withServer(demo: boolean, run: (base: string) => Promise<void>) {
+  const socket = createServer().listen(0, "127.0.0.1");
+  await once(socket, "listening");
+  const address = socket.address();
+  assert.ok(address && typeof address !== "string");
+  socket.close();
+  await once(socket, "close");
+  const base = `http://127.0.0.1:${address.port}`;
+  const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(address.port)], {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      NODE_ENV: "production",
+      ECOPULSE_DEMO_MODE: demo ? "1" : "",
+      SUPABASE_URL: "",
+      NEXT_PUBLIC_SUPABASE_URL: "",
+      SUPABASE_SERVICE_ROLE_KEY: "",
+      SOLANA_TREASURY_SECRET_KEY: "",
+    },
+  });
+  const exited = once(server, "exit");
+  try {
+    for (let attempt = 0; ; attempt++) {
+      const response = await fetch(`${base}/app`, { signal: AbortSignal.timeout(1_000) }).catch(() => null);
+      if (response?.ok) { await response.text(); break; }
+      if (attempt === 55 || server.exitCode !== null) throw new Error("Next server did not start");
+      await setTimeout(250);
+    }
+    await run(base);
+  } finally {
+    server.kill();
+    await exited;
+  }
+}
+
+test("a production runtime fails closed without durable storage or explicit demo", async () => {
+  await withServer(false, async (base) => {
+    const response = await fetch(`${base}/api/reports`);
+    assert.equal(response.status, 503);
+    assert.match(await response.text(), /Configurá Supabase/);
+  });
+});
+
+test("demo signs a report, publishes matching evidence and keeps it out of operational briefings", async () => {
+  await withServer(true, async (base) => {
+    async function api(path: string, body?: object) {
+      const response = await fetch(base + path, body ? {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      } : undefined);
+      return { status: response.status, body: await response.json() };
+    }
+    const wallet = nacl.sign.keyPair();
+    const walletAddress = bs58.encode(wallet.publicKey);
+    const listing = await api("/api/reports");
+    assert.equal(listing.body.backend, "memory");
+    assert.equal(listing.body.reports.length, 8);
+    const issued = await api("/api/wallet/challenge", { action: "report:create", walletAddress });
+    assert.equal(issued.status, 200);
+    const challenge: WalletChallenge = issued.body.challenge;
+    assert.equal(challenge.origin, base);
+    const signature = bs58.encode(nacl.sign.detached(Buffer.from(challengeMessage(challenge)), wallet.secretKey));
+    const image = await readFile("public/seed/photos/report-1.jpg");
+    const payload = {
+      walletAddress, category: "fire", severity: "high", lat: -23.7364, lng: -64.8545,
+      description: "Incendio con fuego y humo", gpsAccuracy: 10,
+      imageDataUrl: `data:image/jpeg;base64,${image.toString("base64")}`,
+      proof: { nonce: challenge.nonce, signature },
+    };
+    const created = await api("/api/reports", payload);
+    assert.equal(created.status, 201, JSON.stringify(created.body.error));
+    assert.deepEqual([created.body.report.lat, created.body.report.lng], [-23.74, -64.85]);
+    const { id, sha256 } = created.body.report;
+    assert.equal((await api("/api/reports", payload)).status, 401);
+    const { body: publicList } = await api("/api/reports");
+    const publicReport = publicList.reports.find((report: { id: string }) => report.id === id);
+    assert.deepEqual([publicReport.lat, publicReport.lng, publicReport.imageUrl], [-23.74, -64.85, null]);
+    const detail = await api(`/api/reports/${id}`);
+    assert.equal(detail.status, 200);
+    assert.equal(createHash("sha256").update(Buffer.from(detail.body.imageUrl.split(",")[1], "base64")).digest("hex"), sha256);
+    const voice = await api("/api/voice", { zone: "all" });
+    assert.equal(voice.body.engine, "browser");
+    assert.match(voice.body.text, /sin alertas ciudadanas vigentes/);
+    assert.doesNotMatch(voice.body.text, /Calilegua|incendio/);
+    assert.equal((await api("/api/solana/anchor")).body.configured, false);
+  });
+});

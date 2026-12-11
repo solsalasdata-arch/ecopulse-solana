@@ -1,11 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { RegisterSW } from "@/components/RegisterSW";
-
-const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
-const display = Space_Grotesk({ subsets: ["latin"], variable: "--font-display", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
   title: "EcoPulse — Citizen DePIN for verified climate alerts on Solana",
@@ -33,7 +28,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-AR" className={`${sans.variable} ${display.variable} ${mono.variable}`}>
+    <html lang="es-AR">
       <body className="bg-slate-950 font-sans text-slate-100 antialiased">
         {children}
         <RegisterSW />

@@ -10,10 +10,10 @@ PWA mobile-first para reportar y verificar eventos ambientales (incendios, helad
 
 | Pestaña | Qué hace |
 | --- | --- |
-| **Mapa** | Leaflet full-screen con tiles Esri (Dark Gray + etiquetas) y toggle a vista **Satélite** (World Imagery). Pines por categoría con íconos `lucide-react`; bottom-sheet con foto, Trust Score, verificación, "Confirmar evento", audio y link a Solana Explorer. Nuevos reportes aparecen en vivo vía **Supabase Realtime**. |
+| **Mapa** | Leaflet con mapas Esri y selector de vista satelital. La ficha carga la foto al abrirse; el listado se actualiza cada 30 segundos y avisa cuando falla la actualización. |
 | **Reportar** | Cámara (`capture="environment"`), GPS automático con selector manual en mapa, categoría, severidad y descripción. Validación y SHA-256 de la foto publicada en el servidor. |
-| **Alertas** | Feed ordenado por severidad + "Escuchar Briefing de Zona" (≤45 palabras, top 3 alertas) con onda animada. |
-| **Impacto** | Saldo Devnet, historial, recompensas cobradas y exportación del dataset (GeoJSON / CSV). |
+| **Alertas** | Solo reportes ciudadanos del almacenamiento persistente con foto validada, estado verificado, al menos una confirmación y antigüedad menor a 24 h (incendio o inundación), 48 h (helada) o 7 días (sequía). El briefing menciona hasta tres alertas relevantes y no sustituye los avisos oficiales. |
+| **Impacto** | Saldo Devnet, historial, recompensas cobradas y exportación de la vista cargada (hasta los 500 reportes persistentes más recientes; GeoJSON / CSV). |
 
 - **Judge Mode**: Demo Wallet Devnet en 1 clic (`Keypair.generate()` en `localStorage`) o Phantom / Solflare.
 - Badge **Solana Devnet Live** en el header, que abre la Treasury en Explorer.
@@ -22,13 +22,14 @@ PWA mobile-first para reportar y verificar eventos ambientales (incendios, helad
 ## Arquitectura
 
 ```
-Next.js 14 (App Router) · TypeScript · Tailwind · Leaflet/react-leaflet · lucide-react
+Next.js 16 (App Router) · TypeScript · Tailwind · Leaflet/react-leaflet · lucide-react
 @solana/web3.js (Devnet, SPL Memo, sin Anchor/Rust) · @supabase/supabase-js
 ```
 
 | Endpoint | Descripción |
 | --- | --- |
-| `GET/POST /api/reports` | Lista / crea reportes. Sube la foto al bucket `report-photos`, verifica y guarda en `public.reports` (fallback en memoria). |
+| `GET/POST /api/reports` | Lista / crea reportes. El servidor valida y almacena la foto; el listado público no incluye URLs de fotos ciudadanas ni sus bytes. |
+| `GET /api/reports/[id]` | Devuelve la URL pública de la foto del reporte individual para su ficha. |
 | `POST /api/reports/[id]/confirm` | Confirmación ciudadana (sube el Trust Score). |
 | `POST /api/verify` | `{ category, location_name, description, lat, lng }` → Firecrawl Search (timeout 6 s) → `trust_score`, `verification_summary`, `verification_source`. Fallback heurístico: validación geográfica, integridad SHA-256, precisión GPS y coherencia de la descripción. |
 | `POST /api/voice` | Briefing en español (≤45 palabras) con las 3 alertas más severas → ElevenLabs TTS `eleven_multilingual_v2` (`audio/mpeg`). Sin key responde JSON y el cliente usa `speechSynthesis`. |
@@ -37,32 +38,41 @@ Next.js 14 (App Router) · TypeScript · Tailwind · Leaflet/react-leaflet · lu
 
 ### Supabase
 
-En un proyecto nuevo, aplicá [`supabase/schema.sql`](supabase/schema.sql) para la tabla, Realtime y el bucket público. En un proyecto nuevo o existente, aplicá después [`supabase/20261211_wallet_evidence_and_anchor.sql`](supabase/20261211_wallet_evidence_and_anchor.sql) **antes** de desplegar la app. La migración agrega las confirmaciones persistentes, la unicidad por hash para nuevas fotos verificadas, los desafíos/cuotas y el registro de pagos (acceso de servidor). No reescribe hashes ni firmas históricas: los reportes previos aparecen en el mapa, pero no habilitan un nuevo pago patrocinado.
+En un proyecto nuevo, aplicá [`supabase/schema.sql`](supabase/schema.sql) para la tabla y el bucket público y después los archivos `supabase/20*.sql` en orden de nombre. En una instalación que ya aplicó el Bloque 1, aplicá [`20261212_operational_reports.sql`](supabase/20261212_operational_reports.sql) y [`20261213_private_report_rows.sql`](supabase/20261213_private_report_rows.sql) **antes** del despliegue. Las filas dejan de ser accesibles directamente a roles públicos y el navegador actualiza desde la API. Las confirmaciones ya se guardan atómicamente en Supabase. Un memo no verifica un incidente: reportes históricos con estado `anchored` pasan a verificación pendiente salvo si su firma coincide con un pago patrocinado finalizado, que conserva la verificación previa. La firma y la recompensa se conservan en ambos casos.
 
-Si queda un pago reservado, reintentá desde la wallet del dueño para conciliar la firma existente. Ante una transacción expirada o con error finalizado, el sistema conserva el intento para revisión operativa y no genera un segundo pago automáticamente.
+Si queda un pago reservado, reintentá desde la wallet del dueño para conciliar la firma existente. Ante una transacción expirada o con error finalizado, el sistema conserva el intento para revisión operativa y no genera un segundo pago automáticamente. En un anclaje autofinanciado se guarda en el navegador la firma que devolvió el RPC para reintentar en la misma wallet y navegador sin enviar otra transacción. No borres el almacenamiento local hasta conciliarla.
 
 ## Correr localmente
 
 ```bash
-npm ci                       # requiere Node 22 o superior
-npm run dev                  # http://localhost:3000
+nvm use                      # Node 22 (.nvmrc)
+npm ci
+ECOPULSE_DEMO_MODE=1 npm run dev  # http://localhost:3000
 ```
 
-La demo local funciona sin credenciales y no permite pagos patrocinados. Para habilitar pagos en una instalación persistente, configurá Supabase y, si no tenés una tesorería, ejecutá `npm run treasury:generate` con un RPC de Devnet. Si el faucet RPC está cerrado, fondeá la tesorería en https://faucet.solana.com.
+La demo explícita funciona sin credenciales y no usa Supabase, la tesorería, Firecrawl ni ElevenLabs aunque sus variables existan. Sus datos en memoria no son compartidos, y no alimentan las alertas operativas. Fuera de la demo, todo runtime de producción exige almacenamiento durable o devuelve HTTP 503; un fallo del servicio no produce un guardado en memoria.
 
 ### Variables de entorno
 
-Documentadas en [`.env.example`](.env.example): `SOLANA_TREASURY_SECRET_KEY`, `SOLANA_RPC_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_BUCKET`, `FIRECRAWL_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`.
+En [`.env.example`](.env.example): `ECOPULSE_DEMO_MODE`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET`, los RPC de Devnet y las claves opcionales de la tesorería, Firecrawl y ElevenLabs. Ya no hace falta `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 
 > **Seguridad**: `.env`, `.env.local` y `.treasury-devnet.json` están en `.gitignore`. La service role key y las API keys se usan solo en el servidor. Usá la Treasury **solo en Devnet**.
 
-## Deploy en Vercel
+## Preview con integraciones (Vercel)
 
-1. Importá el repo en Vercel.
-2. Cargá las variables de Supabase (URL y service role del lado servidor), después de aplicar la migración. Un despliegue de demostración aislado en Vercel Production puede usar `ECOPULSE_DEMO_MODE=1` sin Supabase ni tesorería; la memoria no se comparte entre instancias.
-3. Deploy. La PWA (manifest + service worker) queda instalable desde el celular.
+1. Elegí Node 22 en Vercel. Usá un proyecto de Supabase separado de producción, aplicá las migraciones y comprobá el bucket.
+2. Cargá la URL y service role de Supabase como variables de servidor. Para una preview sin integraciones, configurá solo `ECOPULSE_DEMO_MODE=1`.
+3. Si necesitás probar recompensas, generá una tesorería exclusiva de Devnet (`npm run treasury:generate`), verificá que ambos RPC apunten a Devnet y financiá solo con SOL de prueba. Para rotar la clave, conciliá antes las reservas pendientes, configurá la nueva clave y dirección pública, y retiralas del entorno anterior. Revocá las demás claves rotadas en sus proveedores.
 
-Las fotos, descripciones y direcciones de wallet siguen siendo públicas; evitá incluir datos sensibles. Los reportes ciudadanos nuevos guardan coordenadas redondeadas a dos decimales y el JPEG publicado no conserva los metadatos del original. El listado público de la API redondea todos los reportes, incluidos los históricos y de ejemplo, sin modificar sus registros originales en Supabase. Las exportaciones también redondean las coordenadas y omiten direcciones de wallet y enlaces de fotos; los anclajes de Solana siguen siendo públicos y pueden vincularse con la wallet.
+Las fotos individuales, descripciones y direcciones de wallet siguen siendo públicas; evitá incluir datos sensibles. El listado redondea todas las coordenadas sin modificar los registros históricos; los reportes nuevos guardan las coordenadas ya redondeadas y el JPEG publicado elimina metadatos. Las exportaciones omiten direcciones y enlaces de fotos. En cadena queda un memo versionado con el ID, categoría y hash, no la foto ni las coordenadas, y la transacción puede vincularse con la wallet. Antes de abrir el piloto, definí retención, moderación y borrado de filas y objetos; borrar en Supabase no retira un memo de Solana.
+
+## Checks y trabajo sin conexión
+
+`npm run lint`, `npm test`, `npm run build`, `npm run typecheck` y `npm run test:smoke` (después del build). CI usa Node 22, instala desde el lockfile y prueba también las migraciones con PostgreSQL desechable. El build usa tipografías del sistema y no descarga fuentes.
+
+El service worker conserva la interfaz, no los reportes privados ni tiles de terceros. La pestaña abierta conserva temporalmente su última lectura y avisa si no se pudo actualizar; no hay borradores persistentes ni envío automático sin conexión.
+
+`npm audit --omit=dev` mantiene cuatro hallazgos moderados en la cadena `@solana/web3.js → jayson → stream-json/uuid`. La última rama 1.x sigue usando `jayson@^4.3.0`; no aplicar `npm audit fix --force` sin una migración de SDK y pruebas de wallets, RPC y anclajes.
 
 ## Créditos de fotos
 

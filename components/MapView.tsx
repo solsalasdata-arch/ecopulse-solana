@@ -2,11 +2,12 @@
 
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { createElement, useEffect, useMemo } from "react";
+import { createElement, useEffect, useMemo, useRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Marker, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
 import type { LucideIcon } from "lucide-react";
 import { CATEGORIES } from "@/lib/categories";
+import { isValidMapPosition, updateMapFocus } from "@/lib/client/map-focus";
 import { BASEMAPS, type BasemapKey } from "@/lib/tiles";
 import type { EcoReport } from "@/lib/types";
 import { LeafletMap } from "./LeafletMap";
@@ -50,14 +51,15 @@ export function Basemap({ kind }: { kind: BasemapKey }) {
 
 function Controller({ focus, active }: { focus: { lat: number; lng: number; key: string } | null; active: boolean }) {
   const map = useMap();
+  const handled = useRef<{ map: L.Map; key: string } | null>(null);
   useEffect(() => {
     if (!active) return;
-    const timer = setTimeout(() => map.invalidateSize(), 50);
-    return () => clearTimeout(timer);
-  }, [active, map]);
-  useEffect(() => {
-    if (focus) map.flyTo([focus.lat - 0.04, focus.lng], Math.max(map.getZoom(), 10), { duration: 0.8 });
-  }, [focus, map]);
+    const frame = requestAnimationFrame(() => {
+      const next = focus && (handled.current?.map !== map || handled.current.key !== focus.key) ? focus : null;
+      if (updateMapFocus(map, next) && next) handled.current = { map, key: next.key };
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, focus, map]);
   return null;
 }
 
@@ -83,7 +85,7 @@ export default function MapView({
 }) {
   const markers = useMemo(
     () =>
-      reports.map((r) => (
+      reports.filter(isValidMapPosition).map((r) => (
         <Marker
           key={r.id}
           position={[r.lat, r.lng]}

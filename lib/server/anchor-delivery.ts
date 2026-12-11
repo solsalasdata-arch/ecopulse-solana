@@ -10,6 +10,14 @@ export type PreparedAnchor = {
 
 type AnchorRpc = Pick<Connection, "getSignatureStatuses" | "getBlockHeight" | "sendRawTransaction" | "confirmTransaction">;
 
+export async function isExpiredSelfAnchor(
+  rpc: Pick<AnchorRpc, "getBlockHeight" | "getSignatureStatuses">, signature: string, lastValidBlockHeight: number,
+) {
+  if (await rpc.getBlockHeight("finalized") <= lastValidBlockHeight) return false;
+  const { value } = await rpc.getSignatureStatuses([signature], { searchTransactionHistory: true });
+  return value[0] === null;
+}
+
 export async function deliverAnchor(rpc: AnchorRpc, anchor: PreparedAnchor) {
   const status = (await rpc.getSignatureStatuses([anchor.signature], { searchTransactionHistory: true })).value[0];
   if (status?.confirmationStatus === "finalized") return status.err ? "failed" : "finalized";

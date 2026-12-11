@@ -45,8 +45,9 @@ export function toGeoJSON(reports: EcoReport[]) {
 }
 
 function csvCell(v: unknown) {
-  const s = v == null ? "" : String(v);
-  return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = v == null ? "" : String(v);
+  if (typeof v === "string" && /^(?:\s*[=+\-@]|[\t\r\n])/.test(s)) s = `'${s}`;
+  return /[",\r\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 export function toCSV(reports: EcoReport[]) {

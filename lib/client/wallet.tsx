@@ -2,10 +2,13 @@
 
 import { Buffer } from "buffer";
 import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
+import bs58 from "bs58";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import nacl from "tweetnacl";
 import { MEMO_PROGRAM_ID, SOLANA_RPC_URL } from "../config";
+import devnet from "../devnet.json";
 import type { SignMessage } from "../wallet-proof";
+import { sendSelfAnchor, type RememberSelfAnchor } from "./self-anchor-send";
 
 export type WalletMode = "demo" | "phantom" | "solflare";
 
@@ -44,8 +47,8 @@ interface WalletState {
   refreshBalance: () => Promise<void>;
   requestAirdrop: () => Promise<string>;
   signMessage: SignMessage;
-  /** Signs and sends a SPL Memo paid by the connected wallet; returns the confirmed signature. */
-  sendMemo: (memo: string) => Promise<string>;
+  /** Signs and sends an SPL Memo paid by the connected wallet. */
+  sendMemo: (memo: string, remember: RememberSelfAnchor) => Promise<void>;
   hasInjected: { phantom: boolean; solflare: boolean };
 }
 
@@ -188,9 +191,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [mode]);
 
   const sendMemo = useCallback(
-    async (memo: string) => {
+    async (memo: string, remember: RememberSelfAnchor) => {
       if (!address || !mode) throw new Error("Conectá una wallet");
       const c = conn();
+      if (await c.getGenesisHash() !== devnet.genesisHash) throw new Error("El RPC de Solana debe apuntar a Devnet");
       const payer = new PublicKey(address);
       const bh = await c.getLatestBlockhash("confirmed");
       const tx = new Transaction({ feePayer: payer, ...bh }).add(
@@ -200,23 +204,28 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           data: Buffer.from(memo, "utf8"),
         }),
       );
-      let signature: string;
+      const broadcast = async (signed: Transaction) => {
+        const bytes = signed.serialize();
+        if (!signed.signature) throw new Error("La wallet no firmó el anclaje");
+        await sendSelfAnchor({
+          signature: bs58.encode(signed.signature),
+          lastValidBlockHeight: signed.recentBlockhash === bh.blockhash ? bh.lastValidBlockHeight : undefined,
+        }, remember, () => c.sendRawTransaction(bytes));
+      };
       if (mode === "demo") {
         tx.sign(loadOrCreateDemo());
-        signature = await c.sendRawTransaction(tx.serialize());
+        await broadcast(tx);
       } else {
         const provider = getProvider(mode);
         if (!provider) throw new Error("Wallet no disponible");
-        if (provider.signAndSendTransaction) {
+        if (provider.signTransaction) {
+          await broadcast(await provider.signTransaction(tx));
+        } else if (provider.signAndSendTransaction) {
           const res = await provider.signAndSendTransaction(tx);
-          signature = typeof res === "string" ? res : res.signature;
-        } else if (provider.signTransaction) {
-          signature = await c.sendRawTransaction((await provider.signTransaction(tx)).serialize());
+          remember({ signature: typeof res === "string" ? res : res.signature });
         } else throw new Error("La wallet no permite firmar transacciones");
       }
-      await c.confirmTransaction({ signature, ...bh }, "confirmed");
       refreshBalance().catch(() => undefined);
-      return signature;
     },
     [address, mode, conn, refreshBalance],
   );

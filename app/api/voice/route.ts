@@ -25,12 +25,12 @@ async function synthesize(req: Request) {
   let text = typeof body.text === "string" ? body.text.trim().slice(0, 600) : "";
   if (!text) {
     const zone = isZone(body.zone) ? body.zone : "all";
-    const { reports } = await listReports();
-    text = buildBriefing(reports.filter(ZONES[zone].test), ZONES[zone].label);
+    const { reports, backend } = await listReports();
+    text = buildBriefing(backend === "supabase" ? reports.filter(ZONES[zone].test) : [], ZONES[zone].label);
   }
   if (!text) return jsonError(400, "Texto requerido");
 
-  const apiKey = process.env.ELEVENLABS_API_KEY;
+  const apiKey = process.env.ECOPULSE_DEMO_MODE === "1" ? undefined : process.env.ELEVENLABS_API_KEY;
   if (!apiKey) return NextResponse.json({ ok: false, engine: "browser", text, error: "ElevenLabs no configurado" });
 
   try {

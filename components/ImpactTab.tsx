@@ -15,7 +15,7 @@ import { SectionHeader, Spinner, TrustScore } from "./ui";
 
 export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
   const w = useWallet();
-  const { reports, backend, treasury, anchor, anchorStates } = useReports();
+  const { reports, backend, treasury, anchor, anchorStates, hasPendingAnchor } = useReports();
   const toast = useToast();
   const { t, lang } = useLang();
   const [airdropping, setAirdropping] = useState(false);
@@ -48,7 +48,8 @@ export function ImpactTab({ onOpen }: { onOpen: (id: string) => void }) {
 
   const hasFee = (w.balance ?? 0) >= MIN_SELF_ANCHOR_SOL;
   const canSponsor = (r: (typeof mine)[number]) => treasury?.funded && r.photoVerified && r.status === "verified";
-  const canRetry = (r: (typeof mine)[number]) => hasFee || (treasury?.configured && r.photoVerified && r.status === "verified");
+  const canRetry = (r: (typeof mine)[number]) => hasFee || (!!w.address && hasPendingAnchor(r.id, w.address))
+    || (treasury?.configured && r.photoVerified && r.status === "verified");
   const onRetry = async (report: (typeof mine)[number]) => {
     if (!w.address) return;
     try {
