@@ -5,10 +5,10 @@ import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, Transaction, Transact
 import bs58 from "bs58";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import nacl from "tweetnacl";
-import type { SubmittedSelfAnchor } from "../anchor-memo";
 import { MEMO_PROGRAM_ID, SOLANA_RPC_URL } from "../config";
 import devnet from "../devnet.json";
 import type { SignMessage } from "../wallet-proof";
+import { sendSelfAnchor, type RememberSelfAnchor } from "./self-anchor-send";
 
 export type WalletMode = "demo" | "phantom" | "solflare";
 
@@ -48,7 +48,7 @@ interface WalletState {
   requestAirdrop: () => Promise<string>;
   signMessage: SignMessage;
   /** Signs and sends an SPL Memo paid by the connected wallet. */
-  sendMemo: (memo: string, remember: (anchor: SubmittedSelfAnchor) => void) => Promise<void>;
+  sendMemo: (memo: string, remember: RememberSelfAnchor) => Promise<void>;
   hasInjected: { phantom: boolean; solflare: boolean };
 }
 
@@ -191,7 +191,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [mode]);
 
   const sendMemo = useCallback(
-    async (memo: string, remember: (anchor: SubmittedSelfAnchor) => void) => {
+    async (memo: string, remember: RememberSelfAnchor) => {
       if (!address || !mode) throw new Error("Conectá una wallet");
       const c = conn();
       if (await c.getGenesisHash() !== devnet.genesisHash) throw new Error("El RPC de Solana debe apuntar a Devnet");
@@ -207,11 +207,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const broadcast = async (signed: Transaction) => {
         const bytes = signed.serialize();
         if (!signed.signature) throw new Error("La wallet no firmó el anclaje");
-        remember({
+        await sendSelfAnchor({
           signature: bs58.encode(signed.signature),
           lastValidBlockHeight: signed.recentBlockhash === bh.blockhash ? bh.lastValidBlockHeight : undefined,
-        });
-        await c.sendRawTransaction(bytes);
+        }, remember, () => c.sendRawTransaction(bytes));
       };
       if (mode === "demo") {
         tx.sign(loadOrCreateDemo());

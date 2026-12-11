@@ -147,6 +147,7 @@ export function ReportsProvider({ children }: { children: ReactNode }) {
         if (!submitted && sendMemo && r &&
             !(await api<{ reserved: boolean }>(`/api/solana/anchor?reportId=${encodeURIComponent(id)}`)).reserved) {
           await sendMemo(JSON.stringify(anchorMemo(r)), (sent) => {
+            if (!sent) return clearPending();
             selfSignatures.current.set(key, sent);
             try { localStorage.setItem(key, JSON.stringify(sent)); } catch { /* storage unavailable */ }
           });
