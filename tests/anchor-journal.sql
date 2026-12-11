@@ -11,6 +11,11 @@ declare
   report_id_under_test constant uuid := '9865d468-b3d7-4066-80f0-0be07f83043b';
   legacy constant uuid := '7dea1e4d-313f-42b1-aeca-ff7ab2283dea';
 begin
+  if not exists (select from public.reports where tx_signature = 'sponsored' and status = 'verified' and confirmations = 1 and reward_sol = 0.005)
+     or not exists (select from public.reports where tx_signature = 'self-funded' and status = 'pending' and reward_sol = 0) then
+    raise exception 'operational migration did not preserve verified sponsorship and pending self-funded evidence';
+  end if;
+
   if has_any_column_privilege('anon', 'public.reports', 'insert, update')
      or has_any_column_privilege('authenticated', 'public.reports', 'insert, update')
      or exists (select from pg_policies where schemaname = 'public' and tablename = 'reports'

@@ -1,7 +1,13 @@
 begin;
 
 -- Legacy self-paid anchors did not retain their prior verification status.
-update public.reports set status = 'pending' where status = 'anchored';
+update public.reports r
+set status = case when exists (
+  select from public.treasury_anchors a
+  where a.report_id = r.id and a.signature = r.tx_signature
+    and a.state = 'finalized' and a.reward_lamports > 0
+) then 'verified' else 'pending' end
+where r.status = 'anchored';
 
 create or replace function public.finish_eco_anchor(p_report uuid, p_signature text, p_url text, p_lamports bigint)
 returns void language plpgsql set search_path = '' as $$
