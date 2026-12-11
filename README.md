@@ -62,7 +62,7 @@ Documentadas en [`.env.example`](.env.example): `SOLANA_TREASURY_SECRET_KEY`, `S
 2. Cargá las variables de Supabase (URL y service role del lado servidor), después de aplicar la migración. Un despliegue de demostración aislado en Vercel Production puede usar `ECOPULSE_DEMO_MODE=1` sin Supabase ni tesorería; la memoria no se comparte entre instancias.
 3. Deploy. La PWA (manifest + service worker) queda instalable desde el celular.
 
-Las fotos, descripciones y direcciones de wallet siguen siendo públicas; evitá incluir datos sensibles. Los reportes ciudadanos nuevos guardan coordenadas redondeadas a dos decimales y el JPEG publicado no conserva los metadatos del original. La API también redondea las coordenadas de reportes ciudadanos históricos, pero la migración no modifica sus registros originales en Supabase. Las exportaciones redondean las coordenadas y omiten direcciones de wallet y enlaces de fotos; los anclajes de Solana siguen siendo públicos y pueden vincularse con la wallet.
+Las fotos, descripciones y direcciones de wallet siguen siendo públicas; evitá incluir datos sensibles. Los reportes ciudadanos nuevos guardan coordenadas redondeadas a dos decimales y el JPEG publicado no conserva los metadatos del original. El listado público de la API redondea todos los reportes, incluidos los históricos y de ejemplo, sin modificar sus registros originales en Supabase. Las exportaciones también redondean las coordenadas y omiten direcciones de wallet y enlaces de fotos; los anclajes de Solana siguen siendo públicos y pueden vincularse con la wallet.
 
 ## Créditos de fotos
 

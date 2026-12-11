@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { CATEGORIES, isCategory, isSeverity } from "@/lib/categories";
-import { approximateCoordinate } from "@/lib/report-location";
+import { approximateCoordinate, approximateReportLocation } from "@/lib/report-location";
 import { apiResponse, jsonError, readJson } from "@/lib/server/http";
 import { MAX_REPORT_BYTES, preparePhoto } from "@/lib/server/photo";
 import { rateLimit } from "@/lib/server/rate-limit";
@@ -16,7 +16,7 @@ export const runtime = "nodejs";
 export function GET() {
   return apiResponse(async () => {
     const { reports, backend } = await listReports();
-    return NextResponse.json({ ok: true, backend, reports });
+    return NextResponse.json({ ok: true, backend, reports: reports.map(approximateReportLocation) });
   });
 }
 

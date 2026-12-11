@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { toCSV, toGeoJSON } from "../lib/client/export";
+import { approximateReportLocation } from "../lib/report-location";
 import { buildSeedReports } from "../lib/seed";
 
 test("dataset exports round coordinates and omit direct photo and wallet links", () => {
@@ -19,4 +20,13 @@ test("dataset exports round coordinates and omit direct photo and wallet links",
     assert.ok(!output.includes(report.walletAddress));
     assert.ok(!output.includes(report.imageUrl));
   }
+});
+
+test("public serialization and both exports round seed coordinates without changing the source", () => {
+  const report = buildSeedReports()[0];
+  const published = approximateReportLocation(report);
+  assert.deepEqual([published.lat, published.lng], [-23.74, -64.85]);
+  assert.deepEqual([report.lat, report.lng], [-23.7364, -64.8545]);
+  assert.deepEqual(toGeoJSON([report]).features[0].geometry.coordinates, [-64.85, -23.74]);
+  assert.match(toCSV([report]), /,-23\.74,-64\.85,/);
 });
