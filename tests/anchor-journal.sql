@@ -28,6 +28,10 @@ begin
      or not has_table_privilege('service_role', 'public.reports', 'select') then
     raise exception 'report row reads are not restricted to the service role';
   end if;
+  if has_table_privilege('anon', 'public.reports', 'truncate')
+     or has_table_privilege('authenticated', 'public.reports', 'delete, truncate, trigger, references') then
+    raise exception 'client roles retain unnecessary report table privileges';
+  end if;
 
   if has_function_privilege('anon', 'public.reserve_eco_anchor(uuid,text,text,text,text,bigint,bigint)', 'execute')
      or has_table_privilege('anon', 'public.treasury_anchors', 'select') then

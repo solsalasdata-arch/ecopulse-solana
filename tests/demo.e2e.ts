@@ -1,0 +1,56 @@
+import { expect, test } from "@playwright/test";
+import sharp from "sharp";
+
+test.beforeEach(async ({ page, baseURL }) => {
+  // Keep the headless browser local, including tile and wallet balance requests.
+  await page.context().route("**/*", (route) => {
+    return route.request().url().startsWith(`${baseURL}/`) ? route.continue() : route.abort();
+  });
+  await page.addInitScript(() => localStorage.setItem("ecopulse.lang.v1", "es"));
+});
+
+test("shows report markers and separates demo from operational alerts", async ({ page }) => {
+  await page.goto("/app");
+  await expect(page.locator(".leaflet-marker-icon").first()).toBeVisible();
+  const alerts = page.getByRole("button", { name: "Alertas", exact: true });
+  await alerts.click();
+  await expect(page.getByText("Demo (no operativa)", { exact: true })).toBeVisible();
+});
+
+test("publishes a signed demo report and opens it on the map", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: -23.7364, longitude: -64.8545, accuracy: 12 });
+  const photo = await sharp({
+    create: { width: 160, height: 120, channels: 3, background: "#da5916" },
+  }).jpeg().toBuffer();
+
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Judge Mode" }).click();
+  await page.getByRole("button", { name: "Reportar evento" }).click();
+  await page.locator("#photo-input").setInputFiles({ name: "evidence.jpg", mimeType: "image/jpeg", buffer: photo });
+  await page.getByRole("button", { name: "Incendio / Calor", exact: true }).click();
+  const published = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/reports"
+    && response.request().method() === "POST");
+  await page.getByRole("button", { name: "Enviar reporte" }).click();
+  const response = await published;
+  expect(response.status()).toBe(201);
+  await expect(page.getByText("Reporte enviado", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Ver en el mapa" }).click();
+  await expect(page.getByRole("button", { name: "Mapa", exact: true }).and(page.locator('[aria-current="page"]'))).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Incendio / Calor reportado", exact: true })).toBeVisible();
+});
+
+test("paginates demo reports without repeating a report", async ({ request }) => {
+  const firstResponse = await request.get("/api/reports?limit=2");
+  expect(firstResponse.ok()).toBe(true);
+  const first = await firstResponse.json();
+  expect(first.backend).toBe("memory");
+  expect(first.reports).toHaveLength(2);
+  expect(first.nextCursor).toBeTruthy();
+
+  const secondResponse = await request.get("/api/reports", { params: { limit: 2, cursor: first.nextCursor } });
+  expect(secondResponse.ok()).toBe(true);
+  const second = await secondResponse.json();
+  expect(second.reports).toHaveLength(2);
+  expect(new Set([...first.reports, ...second.reports].map((report) => report.id)).size).toBe(4);
+});
