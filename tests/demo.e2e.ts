@@ -161,4 +161,27 @@ test("supports visible keyboard focus and returns focus after closing a report s
   await expect(sheet).toHaveCount(0);
   await expect(marker).toBeFocused();
 });
+
+test("publishes canonical landing metadata and a valid app manifest", async ({ page, request }) => {
+  const canonical = "https://ecopulse-solana.vercel.app";
+  await page.goto("/");
+  await expect(page).toHaveTitle(/EcoPulse.*alertas ambientales/i);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", canonical);
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", canonical);
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
+  await expect(page.locator('meta[name="viewport"]')).not.toHaveAttribute("content", /maximum-scale/);
+  const robots = await request.get("/robots.txt");
+  expect(await robots.text()).toContain(`Sitemap: ${canonical}/sitemap.xml`);
+  const sitemap = await request.get("/sitemap.xml");
+  expect(await sitemap.text()).toContain(`<loc>${canonical}</loc>`);
+  const manifestResponse = await request.get("/manifest.json");
+  expect(manifestResponse.ok()).toBe(true);
+  const manifest = await manifestResponse.json();
+  expect(manifest).toMatchObject({ id: "/", start_url: "/app", scope: "/", display: "standalone" });
+  for (const icon of manifest.icons) {
+    const response = await request.get(icon.src);
+    expect(response.ok()).toBe(true);
+    const { width, height } = await sharp(await response.body()).metadata();
+    expect(`${width}x${height}`).toBe(icon.sizes);
+  }
 });
