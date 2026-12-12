@@ -10,7 +10,7 @@ import bs58 from "bs58";
 import nacl from "tweetnacl";
 import { challengeMessage, type WalletChallenge } from "../lib/wallet-proof";
 
-async function withServer(demo: boolean, run: (base: string) => Promise<void>) {
+async function withServer(demo: boolean, run: (base: string) => Promise<void>, mockVoice = false) {
   const socket = createServer().listen(0, "127.0.0.1");
   await once(socket, "listening");
   const address = socket.address();
@@ -18,16 +18,30 @@ async function withServer(demo: boolean, run: (base: string) => Promise<void>) {
   socket.close();
   await once(socket, "close");
   const base = `http://127.0.0.1:${address.port}`;
-  const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(address.port)], {
+  const preload = mockVoice ? ["--import", "data:text/javascript," + encodeURIComponent(`
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = (input, ...args) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url === "https://supabase.invalid/rest/v1/rpc/take_api_quota") {
+        return Promise.resolve(Response.json(true));
+      }
+      if (url.startsWith("https://api.elevenlabs.io/")) {
+        return Promise.reject(new Error("internal upstream diagnostics"));
+      }
+      return fetchOriginal(input, ...args);
+    };
+  `)] : [];
+  const server = spawn(process.execPath, [...preload, "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(address.port)], {
     stdio: "inherit",
     env: {
       ...process.env,
       NODE_ENV: "production",
       ECOPULSE_DEMO_MODE: demo ? "1" : "",
-      SUPABASE_URL: "",
+      SUPABASE_URL: mockVoice ? "https://supabase.invalid" : "",
       NEXT_PUBLIC_SUPABASE_URL: "",
-      SUPABASE_SERVICE_ROLE_KEY: "",
+      SUPABASE_SERVICE_ROLE_KEY: mockVoice ? "test-only" : "",
       SOLANA_TREASURY_SECRET_KEY: "",
+      ELEVENLABS_API_KEY: mockVoice ? "test-only" : "",
     },
   });
   const exited = once(server, "exit");
@@ -64,6 +78,19 @@ test("production sends browser security and API cache isolation headers", async 
       assert.equal((await fetch(base + path)).headers.get("cache-control"), "no-store");
     }
   });
+});
+
+test("voice fallback does not disclose upstream exception details", async () => {
+  await withServer(false, async (base) => {
+    const response = await fetch(`${base}/api/voice`, {
+      method: "POST",
+      body: JSON.stringify({ text: "Test briefing" }),
+    });
+    const body = await response.json();
+    assert.equal(body.engine, "browser");
+    assert.equal(body.text, "Test briefing");
+    assert.doesNotMatch(JSON.stringify(body), /internal upstream diagnostics/);
+  }, true);
 });
 
 test("demo signs a report, publishes matching evidence and keeps it out of operational briefings", async () => {

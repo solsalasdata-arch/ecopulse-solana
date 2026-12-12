@@ -62,9 +62,8 @@ async function synthesize(req: Request) {
         "X-Briefing-Text": encodeURIComponent(text),
       },
     });
-  } catch (e) {
-    const error = e instanceof Error ? e.message : String(e);
-    console.warn("[EcoPulse] ElevenLabs falló, fallback a voz del navegador:", error);
-    return NextResponse.json({ ok: false, engine: "browser", text, error });
+  } catch {
+    console.warn("[EcoPulse] ElevenLabs falló, fallback a voz del navegador");
+    return NextResponse.json({ ok: false, engine: "browser", text, error: "Servicio de voz no disponible" });
   }
 }
