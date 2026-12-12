@@ -44,6 +44,8 @@ Si queda un pago reservado, reintentá desde la wallet del dueño para conciliar
 
 Si ya aplicaste `20261213`, aplicá [`20261214_report_corroboration.sql`](supabase/20261214_report_corroboration.sql) y [`20261215_report_retention.sql`](supabase/20261215_report_retention.sql), en ese orden, **antes** de desplegar esta versión.
 
+Después de `20261215`, aplicá [`20261216_report_table_privileges.sql`](supabase/20261216_report_table_privileges.sql) para retirar los permisos directos restantes de roles públicos sobre `reports`. La API de servidor conserva sus permisos.
+
 ## Correr localmente
 
 ```bash
