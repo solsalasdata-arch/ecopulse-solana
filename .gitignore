@@ -9,4 +9,6 @@ next-env.d.ts
 .vercel
 .treasury-devnet.json
 npm-debug.log*
+/test-results/
+/playwright-report/
 .DS_Store

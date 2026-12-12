@@ -80,6 +80,8 @@ Desde la ficha, la wallet autora puede firmar «Borrar mi reporte». Si hay un p
 
 `npm run lint`, `npm test`, `npm run build`, `npm run typecheck` y `npm run test:smoke` (después del build). CI usa Node 22, instala desde el lockfile y prueba también las migraciones con PostgreSQL desechable. El build usa tipografías del sistema y no descarga fuentes.
 
+Para los flujos de navegador: `npx playwright install chromium` y, después del build, `npm run test:e2e`. Playwright inicia una instancia demo local y bloquea el acceso externo del navegador; no hace transacciones en Solana.
+
 El service worker conserva la interfaz, no los reportes privados ni tiles de terceros. Si estás sin conexión, «Guardar borrador» conserva una foto, ubicación aproximada y campos del reporte en este navegador por hasta siete días, hasta publicarlo o descartarlo. No se guarda la wallet ni la firma en el borrador. Volvé a la pestaña Reportar con conexión y publicalo manualmente: solo entonces se pide la firma. No se envía nada al reconectar automáticamente.
 
 Se conserva `@solana/web3.js` 1.x. El override acotado a su dependencia `jayson` usa la versión 5.1.0, que ya no depende de las versiones afectadas de `stream-json` y `uuid`.

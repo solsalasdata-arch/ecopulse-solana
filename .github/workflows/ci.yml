@@ -36,6 +36,8 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm run test:smoke
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
       - name: Test migrations
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
