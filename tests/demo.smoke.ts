@@ -75,6 +75,10 @@ test("production sends browser security and API cache isolation headers", async 
     assert.equal(page.headers.get("x-frame-options"), "DENY");
     assert.equal(page.headers.get("referrer-policy"), "no-referrer");
     assert.match(page.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+    const csp = page.headers.get("content-security-policy") ?? "";
+    assert.match(csp, /(?:^|;\s*)script-src 'self'(?:\s|;|$)/);
+    assert.match(csp, /(?:^|;\s*)script-src-attr 'none'(?:;|$)/);
+    assert.doesNotMatch(csp, /'unsafe-eval'/);
     for (const path of ["/api/reports", "/api/reports?limit=51"]) {
       assert.equal((await fetch(base + path)).headers.get("cache-control"), "no-store");
     }

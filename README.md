@@ -86,6 +86,8 @@ Para los flujos de navegador: `npx playwright install chromium` y, después del 
 
 El service worker conserva la interfaz, no los reportes privados ni tiles de terceros. Si estás sin conexión, «Guardar borrador» conserva una foto, ubicación aproximada y campos del reporte en este navegador por hasta siete días, hasta publicarlo o descartarlo. No se guarda la wallet ni la firma en el borrador. Volvé a la pestaña Reportar con conexión y publicalo manualmente: solo entonces se pide la firma. No se envía nada al reconectar automáticamente.
 
+En producción, la CSP bloquea scripts de otros orígenes, evaluación dinámica y manejadores de eventos HTML en línea. Aún permite el bootstrap en línea de Next.js para mantener el HTML estático y el funcionamiento offline. Una CSP que bloquee también scripts en línea requiere hashes de ese bootstrap por build o render dinámico con nonces; el SRI de Next.js cubre solo recursos externos.
+
 Se conserva `@solana/web3.js` 1.x. El override acotado a su dependencia `jayson` usa la versión 5.1.0, que ya no depende de las versiones afectadas de `stream-json` y `uuid`.
 
 ## Créditos de fotos
