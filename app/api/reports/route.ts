@@ -111,5 +111,5 @@ async function publishReport(req: Request) {
     await image.remove();
     return jsonError(409, "Esta imagen ya fue reportada (hash duplicado)");
   }
-  return NextResponse.json({ ok: true, backend, report, verification }, { status: 201 });
+  return NextResponse.json({ ok: true, backend, report: backend === "supabase" ? { ...report, imageUrl: null } : report, verification }, { status: 201 });
 }
