@@ -16,6 +16,7 @@ export const runtime = "nodejs";
 
 export function GET(req: Request) {
   return apiResponse(async () => {
+    await rateLimit(req, "reportFeed");
     const { reports, backend, nextCursor } = await listReports(parseReportPage(new URL(req.url)));
     return NextResponse.json({
       ok: true,

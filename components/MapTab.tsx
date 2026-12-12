@@ -133,7 +133,7 @@ export function MapTab({ focusId, onFocusHandled, active }: { focusId: string | 
               aria-pressed={on}
               title={t.app.basemap[k]}
               className={`flex flex-col items-center gap-0.5 px-2.5 py-1.5 text-[9px] font-semibold uppercase tracking-wide transition ${
-                on ? "bg-emerald-400/15 text-emerald-300" : "text-zinc-400 hover:text-slate-200"
+                on ? "bg-emerald-400/15 text-emerald-300" : "text-zinc-200 hover:text-white"
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden />

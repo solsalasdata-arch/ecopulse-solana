@@ -46,6 +46,8 @@ Si ya aplicaste `20261213`, aplicá [`20261214_report_corroboration.sql`](supaba
 
 Después de `20261215`, aplicá [`20261216_report_table_privileges.sql`](supabase/20261216_report_table_privileges.sql) para retirar los permisos directos restantes de roles públicos sobre `reports`. La API de servidor conserva sus permisos.
 
+Antes de desplegar la nueva API, aplicá [`20261217_global_api_quota.sql`](supabase/20261217_global_api_quota.sql). El listado y la ficha/foto tienen presupuestos separados. Fuera de Vercel, o cuando no hay una IP válida de su proxy, se aplica solo la cuota global por acción: no se confía en encabezados de IP de clientes.
+
 ## Correr localmente
 
 ```bash
@@ -83,6 +85,8 @@ Desde la ficha, la wallet autora puede firmar «Borrar mi reporte». Si hay un p
 Para los flujos de navegador: `npx playwright install chromium` y, después del build, `npm run test:e2e`. Playwright inicia una instancia demo local y bloquea el acceso externo del navegador; no hace transacciones en Solana.
 
 El service worker conserva la interfaz, no los reportes privados ni tiles de terceros. Si estás sin conexión, «Guardar borrador» conserva una foto, ubicación aproximada y campos del reporte en este navegador por hasta siete días, hasta publicarlo o descartarlo. No se guarda la wallet ni la firma en el borrador. Volvé a la pestaña Reportar con conexión y publicalo manualmente: solo entonces se pide la firma. No se envía nada al reconectar automáticamente.
+
+En producción, la CSP bloquea scripts de otros orígenes, evaluación dinámica y manejadores de eventos HTML en línea. Aún permite el bootstrap en línea de Next.js para mantener el HTML estático y el funcionamiento offline. Una CSP que bloquee también scripts en línea requiere hashes de ese bootstrap por build o render dinámico con nonces; el SRI de Next.js cubre solo recursos externos.
 
 Se conserva `@solana/web3.js` 1.x. El override acotado a su dependencia `jayson` usa la versión 5.1.0, que ya no depende de las versiones afectadas de `stream-json` y `uuid`.
 

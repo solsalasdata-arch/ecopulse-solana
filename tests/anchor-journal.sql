@@ -89,6 +89,13 @@ begin
      or public.take_api_quota('test', 'three', 100, 1, 2) then
     raise exception 'quota did not enforce actor and global limits';
   end if;
+
+  if not public.take_api_quota('global-only', null, 100, 1, 3)
+     or not public.take_api_quota('global-only', null, 100, 1, 3)
+     or not public.take_api_quota('global-only', 'one', 100, 1, 3)
+     or public.take_api_quota('global-only', null, 100, 1, 3) then
+    raise exception 'unidentified clients must use only the same global budget';
+  end if;
 end;
 $$;
 

@@ -36,6 +36,7 @@ async function withServer(demo: boolean, run: (base: string) => Promise<void>, m
     env: {
       ...process.env,
       NODE_ENV: "production",
+      VERCEL: "",
       ECOPULSE_DEMO_MODE: demo ? "1" : "",
       SUPABASE_URL: mockVoice ? "https://supabase.invalid" : "",
       NEXT_PUBLIC_SUPABASE_URL: "",
@@ -74,9 +75,32 @@ test("production sends browser security and API cache isolation headers", async 
     assert.equal(page.headers.get("x-frame-options"), "DENY");
     assert.equal(page.headers.get("referrer-policy"), "no-referrer");
     assert.match(page.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+    const csp = page.headers.get("content-security-policy") ?? "";
+    assert.match(csp, /(?:^|;\s*)script-src 'self'(?:\s|;|$)/);
+    assert.match(csp, /(?:^|;\s*)script-src-attr 'none'(?:;|$)/);
+    assert.doesNotMatch(csp, /'unsafe-eval'/);
     for (const path of ["/api/reports", "/api/reports?limit=51"]) {
       assert.equal((await fetch(base + path)).headers.get("cache-control"), "no-store");
     }
+  });
+});
+
+test("unidentified clients share only the global quota and public reads have separate quotas", async () => {
+  await withServer(true, async (base) => {
+    const voice = () => fetch(`${base}/api/voice`, { method: "POST", body: '{"text":"test"}' });
+    const requests = Array.from({ length: 9 }, voice);
+    assert.deepEqual((await Promise.all(requests)).map((response) => response.status), Array(9).fill(200));
+    const read = (path: string) => fetch(base + path, { headers: { "x-forwarded-for": "192.0.2.1" } });
+    const untilLimited = async (path: string, budget: number) => {
+      for (let offset = 0; offset <= budget; offset += 32) {
+        const batch = await Promise.all(Array.from({ length: Math.min(32, budget + 1 - offset) }, () => read(path)));
+        if (batch.some((response) => response.status === 429)) return;
+      }
+      assert.fail(`No quota enforced for ${path}`);
+    };
+    await untilLimited("/api/reports?limit=1", 600);
+    assert.equal((await read("/api/reports/00000000-0000-0000-0000-000000000000")).status, 404);
+    await untilLimited("/api/reports/00000000-0000-0000-0000-000000000000", 600);
   });
 });
 

@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import sharp from "sharp";
 
 test.beforeEach(async ({ page, baseURL }) => {
@@ -17,15 +18,10 @@ test("shows report markers and separates demo from operational alerts", async ({
   await expect(page.getByText("Demo (no operativa)", { exact: true })).toBeVisible();
 });
 
-test("publishes a signed demo report and opens it on the map", async ({ page, context }) => {
-  await context.grantPermissions(["geolocation"]);
-  await context.setGeolocation({ latitude: -23.7364, longitude: -64.8545, accuracy: 12 });
+async function submitFireReport(page: Page, color: string) {
   const photo = await sharp({
-    create: { width: 160, height: 120, channels: 3, background: "#da5916" },
+    create: { width: 160, height: 120, channels: 3, background: color },
   }).jpeg().toBuffer();
-
-  await page.goto("/app");
-  await page.getByRole("button", { name: "Judge Mode" }).click();
   await page.getByRole("button", { name: "Reportar evento" }).click();
   await page.locator("#photo-input").setInputFiles({ name: "evidence.jpg", mimeType: "image/jpeg", buffer: photo });
   await page.getByRole("button", { name: "Incendio / Calor", exact: true }).click();
@@ -35,9 +31,58 @@ test("publishes a signed demo report and opens it on the map", async ({ page, co
   const response = await published;
   expect(response.status()).toBe(201);
   await expect(page.getByText("Reporte enviado", { exact: true })).toBeVisible();
+  const { report } = await response.json();
+  return report as { id: string; walletAddress: string };
+}
+
+test("publishes a signed demo report and opens it on the map", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: -23.7364, longitude: -64.8545, accuracy: 12 });
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Judge Mode" }).click();
+  await submitFireReport(page, "#da5916");
   await page.getByRole("button", { name: "Ver en el mapa" }).click();
   await expect(page.getByRole("button", { name: "Mapa", exact: true }).and(page.locator('[aria-current="page"]'))).toBeVisible();
   await expect(page.getByRole("heading", { name: "Incendio / Calor reportado", exact: true })).toBeVisible();
+});
+
+test("reloads the production app offline after the service worker takes control", async ({ page, context }) => {
+  await page.goto("/app");
+  await expect(page.locator(".leaflet-marker-icon").first()).toBeVisible();
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await context.setOffline(true);
+
+  const navigation = await page.reload();
+  expect(navigation?.fromServiceWorker()).toBe(true);
+  const alerts = page.getByRole("button", { name: "Alertas", exact: true });
+  await alerts.click();
+  await expect(alerts).toHaveAttribute("aria-current", "page");
+});
+
+test("counts corroboration from a nearby independent wallet but not the original wallet", async ({ page, context, request }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: -34.6152, longitude: -58.3816, accuracy: 12 });
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Judge Mode" }).click();
+  const original = await submitFireReport(page, "#077a99");
+  await page.getByRole("button", { name: "Nuevo reporte" }).click();
+  const sameWallet = await submitFireReport(page, "#347e6b");
+  expect(sameWallet.walletAddress).toBe(original.walletAddress);
+
+  const counts = async (...ids: string[]) => {
+    const response = await request.get("/api/reports?limit=50");
+    expect(response.ok()).toBe(true);
+    const { reports } = await response.json() as { reports: { id: string; corroborations: number }[] };
+    return ids.map((id) => reports.find((report) => report.id === id)?.corroborations);
+  };
+  expect(await counts(original.id, sameWallet.id)).toEqual([0, 0]);
+
+  await page.getByRole("button", { name: "Impacto", exact: true }).click();
+  await page.getByRole("button", { name: "Generar otra", exact: true }).click();
+  await context.setGeolocation({ latitude: -34.6152, longitude: -58.3916, accuracy: 12 });
+  const neighbor = await submitFireReport(page, "#835ca2");
+  expect(neighbor.walletAddress).not.toBe(original.walletAddress);
+  expect(await counts(original.id, sameWallet.id, neighbor.id)).toEqual([1, 1, 1]);
 });
 
 test("paginates demo reports without repeating a report", async ({ request }) => {
@@ -53,4 +98,22 @@ test("paginates demo reports without repeating a report", async ({ request }) =>
   const second = await secondResponse.json();
   expect(second.reports).toHaveLength(2);
   expect(new Set([...first.reports, ...second.reports].map((report) => report.id)).size).toBe(4);
+});
+
+test("main views have no serious or critical accessibility violations", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const scan = async (view: string) => {
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect.soft(violations.filter(({ impact }) => impact === "serious" || impact === "critical")
+      .map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) })), view).toEqual([]);
+  };
+  await scan("landing");
+  await page.goto("/app");
+  await expect(page.locator(".leaflet-marker-icon").first()).toBeVisible();
+  await scan("map");
+  for (const name of ["Alertas", "Reportar evento", "Impacto"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await scan(name);
+  }
 });
