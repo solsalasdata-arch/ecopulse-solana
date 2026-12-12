@@ -31,7 +31,7 @@ alter table public.reports enable row level security;
 -- Las API routes leen y escriben con SUPABASE_SERVICE_ROLE_KEY (bypassa RLS).
 grant select, insert, update on public.reports to service_role;
 
--- Bucket público para las fotos.
+-- Bucket privado para las fotos.
 insert into storage.buckets (id, name, public)
-values ('report-photos', 'report-photos', true)
+values ('report-photos', 'report-photos', false)
 on conflict (id) do nothing;

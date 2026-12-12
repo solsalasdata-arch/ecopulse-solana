@@ -1,14 +1,13 @@
 "use client";
 
-import { Buffer } from "buffer";
-import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
+import type { Connection, Transaction } from "@solana/web3.js";
 import bs58 from "bs58";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import nacl from "tweetnacl";
 import { MEMO_PROGRAM_ID, SOLANA_RPC_URL } from "../config";
 import devnet from "../devnet.json";
 import type { SignMessage } from "../wallet-proof";
-import { sendSelfAnchor, type RememberSelfAnchor } from "./self-anchor-send";
+import type { RememberSelfAnchor } from "./self-anchor-send";
 
 export type WalletMode = "demo" | "phantom" | "solflare";
 
@@ -63,16 +62,20 @@ function getProvider(which: "phantom" | "solflare"): InjectedProvider | null {
   return window.solflare?.isSolflare ? window.solflare : null;
 }
 
-function loadOrCreateDemo(): Keypair {
+function loadOrCreateDemo(): nacl.SignKeyPair {
   const raw = localStorage.getItem(DEMO_KEY);
   if (raw) {
     try {
-      return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw) as number[]));
+      const stored = Uint8Array.from(JSON.parse(raw) as number[]);
+      if (stored.length === nacl.sign.secretKeyLength) {
+        const key = nacl.sign.keyPair.fromSeed(stored.slice(0, nacl.sign.seedLength));
+        if (nacl.verify(key.secretKey, stored)) return key;
+      }
     } catch {
       /* regenerate */
     }
   }
-  const kp = Keypair.generate();
+  const kp = nacl.sign.keyPair();
   localStorage.setItem(DEMO_KEY, JSON.stringify(Array.from(kp.secretKey)));
   return kp;
 }
@@ -91,7 +94,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [hasInjected, setHasInjected] = useState({ phantom: false, solflare: false });
   const connection = useRef<Connection | null>(null);
 
-  const conn = useCallback(() => (connection.current ??= new Connection(SOLANA_RPC_URL, "confirmed")), []);
+  const conn = useCallback(async () => {
+    const sdk = await import("@solana/web3.js");
+    return { sdk, rpc: (connection.current ??= new sdk.Connection(SOLANA_RPC_URL, "confirmed")) };
+  }, []);
 
   const setConnected = useCallback((m: WalletMode, addr: string) => {
     setMode(m);
@@ -101,7 +107,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const connectDemo = useCallback(() => {
-    const addr = loadOrCreateDemo().publicKey.toBase58();
+    const addr = bs58.encode(loadOrCreateDemo().publicKey);
     setConnected("demo", addr);
     return addr;
   }, [setConnected]);
@@ -129,7 +135,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         const res = await provider.connect(silent ? { onlyIfTrusted: true } : undefined);
         const key = extractKey(res, provider);
         if (!key) throw new Error("La wallet no devolvió una clave pública");
-        new PublicKey(key);
+        if (bs58.decode(key).length !== 32) throw new Error("La wallet no devolvió una clave pública válida");
         setConnected(which, key);
       } catch (e) {
         if (!silent) setError(e instanceof Error ? e.message : "Conexión rechazada");
@@ -159,8 +165,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const refreshBalance = useCallback(async () => {
     if (!address) return;
     try {
-      const lamports = await conn().getBalance(new PublicKey(address), "confirmed");
-      setBalance(lamports / LAMPORTS_PER_SOL);
+      const { sdk, rpc } = await conn();
+      const lamports = await rpc.getBalance(new sdk.PublicKey(address), "confirmed");
+      setBalance(lamports / sdk.LAMPORTS_PER_SOL);
     } catch {
       setBalance(null);
     }
@@ -168,7 +175,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const requestAirdrop = useCallback(async () => {
     if (!address) throw new Error("Sin wallet");
-    const c = conn();
+    const { sdk: { LAMPORTS_PER_SOL, PublicKey }, rpc: c } = await conn();
     const sig = await c.requestAirdrop(new PublicKey(address), LAMPORTS_PER_SOL);
     const bh = await c.getLatestBlockhash();
     await c.confirmTransaction({ signature: sig, ...bh }, "confirmed");
@@ -186,14 +193,15 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       return result instanceof Uint8Array ? result : result.signature;
     }
     const demo = loadOrCreateDemo();
-    if (demo.publicKey.toBase58() !== signer) throw new Error("La wallet cambió");
+    if (bs58.encode(demo.publicKey) !== signer) throw new Error("La wallet cambió");
     return nacl.sign.detached(message, demo.secretKey);
   }, [mode]);
 
   const sendMemo = useCallback(
     async (memo: string, remember: RememberSelfAnchor) => {
       if (!address || !mode) throw new Error("Conectá una wallet");
-      const c = conn();
+      const [{ sdk: { Keypair, PublicKey, Transaction, TransactionInstruction }, rpc: c }, { Buffer }, { sendSelfAnchor }] =
+        await Promise.all([conn(), import("buffer"), import("./self-anchor-send")]);
       if (await c.getGenesisHash() !== devnet.genesisHash) throw new Error("El RPC de Solana debe apuntar a Devnet");
       const payer = new PublicKey(address);
       const bh = await c.getLatestBlockhash("confirmed");
@@ -213,7 +221,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         }, remember, () => c.sendRawTransaction(bytes));
       };
       if (mode === "demo") {
-        tx.sign(loadOrCreateDemo());
+        tx.sign(Keypair.fromSecretKey(loadOrCreateDemo().secretKey));
         await broadcast(tx);
       } else {
         const provider = getProvider(mode);

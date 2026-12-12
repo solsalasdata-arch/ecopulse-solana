@@ -10,7 +10,7 @@ import bs58 from "bs58";
 import nacl from "tweetnacl";
 import { challengeMessage, type WalletChallenge } from "../lib/wallet-proof";
 
-async function withServer(demo: boolean, run: (base: string) => Promise<void>, mockVoice = false) {
+async function withServer(demo: boolean, run: (base: string) => Promise<void>, mock?: "voice" | "photos") {
   const socket = createServer().listen(0, "127.0.0.1");
   await once(socket, "listening");
   const address = socket.address();
@@ -18,7 +18,7 @@ async function withServer(demo: boolean, run: (base: string) => Promise<void>, m
   socket.close();
   await once(socket, "close");
   const base = `http://127.0.0.1:${address.port}`;
-  const preload = mockVoice ? ["--import", "data:text/javascript," + encodeURIComponent(`
+  const preload = mock ? ["--import", "data:text/javascript," + encodeURIComponent(`
     const fetchOriginal = globalThis.fetch;
     globalThis.fetch = (input, ...args) => {
       const url = input instanceof Request ? input.url : String(input);
@@ -27,6 +27,23 @@ async function withServer(demo: boolean, run: (base: string) => Promise<void>, m
       }
       if (url.startsWith("https://api.elevenlabs.io/")) {
         return Promise.reject(new Error("internal upstream diagnostics"));
+      }
+      const target = new URL(url);
+      if (target.hostname === "supabase.invalid" && target.pathname === "/rest/v1/reports") {
+        const id = target.searchParams.get("id").slice(3);
+        const path = "2026-05-01/" + id + ".jpg";
+        const expired = id.endsWith("2");
+        return Promise.resolve(Response.json([{
+          id, category: "fire", created_at: new Date(Date.now() - (expired ? 91 * 86400 : 0) * 1000).toISOString(),
+          image_url: "https://supabase.invalid/storage/v1/object/public/report-photos/" + path,
+        }]));
+      }
+      if (target.hostname === "supabase.invalid" && target.pathname.startsWith("/storage/v1/object/sign/report-photos/")) {
+        const { expiresIn } = JSON.parse(args[0].body);
+        if (!Number.isInteger(expiresIn) || expiresIn <= 0 || expiresIn > 60 || target.pathname.endsWith("2.jpg")) {
+          return Promise.resolve(Response.json({ message: "unexpected signature request" }, { status: 400 }));
+        }
+        return Promise.resolve(Response.json({ signedURL: target.pathname.slice("/storage/v1".length) + "?token=test-signature" }));
       }
       return fetchOriginal(input, ...args);
     };
@@ -38,11 +55,11 @@ async function withServer(demo: boolean, run: (base: string) => Promise<void>, m
       NODE_ENV: "production",
       VERCEL: "",
       ECOPULSE_DEMO_MODE: demo ? "1" : "",
-      SUPABASE_URL: mockVoice ? "https://supabase.invalid" : "",
+      SUPABASE_URL: mock ? "https://supabase.invalid" : "",
       NEXT_PUBLIC_SUPABASE_URL: "",
-      SUPABASE_SERVICE_ROLE_KEY: mockVoice ? "test-only" : "",
+      SUPABASE_SERVICE_ROLE_KEY: mock ? "test-only" : "",
       SOLANA_TREASURY_SECRET_KEY: "",
-      ELEVENLABS_API_KEY: mockVoice ? "test-only" : "",
+      ELEVENLABS_API_KEY: mock === "voice" ? "test-only" : "",
     },
   });
   const exited = once(server, "exit");
@@ -114,7 +131,23 @@ test("voice fallback does not disclose upstream exception details", async () => 
     assert.equal(body.engine, "browser");
     assert.equal(body.text, "Test briefing");
     assert.doesNotMatch(JSON.stringify(body), /internal upstream diagnostics/);
-  }, true);
+  }, "voice");
+});
+
+test("only signs unexpired report photos and never returns the stored bucket URL", async () => {
+  await withServer(false, async (base) => {
+    const fresh = "e0000000-0000-4000-8000-000000000001";
+    const expired = "e0000000-0000-4000-8000-000000000002";
+    const photo = async (id: string) => {
+      const response = await fetch(`${base}/api/reports/${id}`);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      return response.json();
+    };
+    assert.deepEqual(await photo(fresh), { ok: true,
+      imageUrl: `https://supabase.invalid/storage/v1/object/sign/report-photos/2026-05-01/${fresh}.jpg?token=test-signature` });
+    assert.deepEqual(await photo(expired), { ok: true, imageUrl: null });
+  }, "photos");
 });
 
 test("demo signs a report, publishes matching evidence and keeps it out of operational briefings", async () => {

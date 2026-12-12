@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiResponse, isUuid, jsonError, readJson } from "@/lib/server/http";
 import { rateLimit } from "@/lib/server/rate-limit";
-import { deleteReport, getReport } from "@/lib/server/store";
+import { deleteReport, getReportPhoto } from "@/lib/server/store";
 import { parsePublicKey } from "@/lib/server/treasury";
 import { authorizeWallet } from "@/lib/server/wallet-auth";
 
@@ -9,9 +9,9 @@ export function GET(req: Request, { params }: { params: Promise<{ id: string }> 
   return apiResponse(async () => {
     await rateLimit(req, "reportPhoto");
     const { id } = await params;
-    const report = isUuid(id) ? await getReport(id) : null;
-    if (!report) return jsonError(404, "Reporte no encontrado");
-    return NextResponse.json({ ok: true, imageUrl: report.imageUrl }, { headers: { "Cache-Control": "no-store" } });
+    const photo = isUuid(id) ? await getReportPhoto(id) : null;
+    if (!photo) return jsonError(404, "Reporte no encontrado");
+    return NextResponse.json({ ok: true, ...photo }, { headers: { "Cache-Control": "no-store" } });
   });
 }
 

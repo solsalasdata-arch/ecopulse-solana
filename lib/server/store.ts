@@ -3,6 +3,7 @@ import { CATEGORIES } from "../categories";
 import { buildSeedReports, isSeedId } from "../seed";
 import { TREASURY_PUBLIC_KEY } from "../config";
 import { approximateCoordinate } from "../report-location";
+import { normalizeSupabaseUrl } from "../supabase-url";
 import { bumpTrustScore } from "../trust";
 import type { EcoReport } from "../types";
 import { ApiError } from "./http";
@@ -104,7 +105,7 @@ function fromRow(row: Row): EcoReport {
     lat,
     lng,
     locationName,
-    imageUrl: isSeedId(row.id) || Date.now() - Date.parse(row.created_at) < PHOTO_TTL_MS ? row.image_url : null,
+    imageUrl: null,
     photoVerified: row.photo_verified,
     sha256: row.image_sha256,
     walletAddress: isSeedId(row.id) && row.wallet_address === TREASURY_PUBLIC_KEY ? null : row.wallet_address,
@@ -155,15 +156,42 @@ export async function listReports({ limit = REPORT_PAGE_SIZE, cursor = null }: {
   return { reports, backend, nextCursor: next ? encodeReportCursor(next) : null, next };
 }
 
-export async function getReport(id: string): Promise<EcoReport | null> {
+async function getReportRow(id: string) {
   const sb = getSupabase();
-  if (sb) {
-    if (isSeedId(id)) return null;
-    const { data, error } = await sb.from(TABLE).select("*").eq("id", id).is("deleted_at", null).maybeSingle();
-    if (error) throw error;
-    return data ? fromRow(data as Row) : null;
+  if (!sb || isSeedId(id)) return null;
+  const { data, error } = await sb.from(TABLE).select("*").eq("id", id).is("deleted_at", null).maybeSingle();
+  if (error) throw error;
+  return data as Row | null;
+}
+
+export async function getReport(id: string): Promise<EcoReport | null> {
+  if (getSupabase()) {
+    const row = await getReportRow(id);
+    return row ? fromRow(row) : null;
   }
   return memory().get(id) ?? null;
+}
+
+export async function getReportPhoto(id: string): Promise<{ imageUrl: string | null } | null> {
+  const sb = getSupabase();
+  if (!sb) {
+    const report = memory().get(id);
+    return report ? { imageUrl: report.imageUrl } : null;
+  }
+  const row = await getReportRow(id);
+  if (!row) return null;
+  const remainingMs = Date.parse(row.created_at) + PHOTO_TTL_MS - Date.now();
+  const expiresIn = Math.min(60, Math.floor(remainingMs / 1000));
+  if (!row.image_url || !(expiresIn > 0)) return { imageUrl: null };
+
+  const origin = normalizeSupabaseUrl(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const prefix = `${origin}/storage/v1/object/public/`;
+  if (!row.image_url.startsWith(prefix)) return { imageUrl: null };
+  const match = /^([A-Za-z0-9._-]+)\/(\d{4}-\d{2}-\d{2}\/[\da-f-]+\.[A-Za-z0-9.+-]+)$/.exec(row.image_url.slice(prefix.length));
+  if (!match || !match[2].split("/")[1].startsWith(`${id}.`)) return { imageUrl: null };
+  const { data, error } = await sb.storage.from(match[1]).createSignedUrl(match[2], expiresIn);
+  if (error) throw new ApiError(503, "No se pudo cargar la foto del reporte");
+  return { imageUrl: data.signedUrl };
 }
 
 export async function deleteReport(id: string, wallet: string) {
@@ -244,7 +272,7 @@ export async function storeImage(id: string, bytes: Buffer) {
   if (!sb) return { url: `data:image/jpeg;base64,${bytes.toString("base64")}`, remove: async () => undefined };
   const bucket = sb.storage.from(SUPABASE_BUCKET);
   const path = `${new Date().toISOString().slice(0, 10)}/${id}.jpg`;
-  const { error } = await bucket.upload(path, bytes, { contentType: "image/jpeg", upsert: false });
+  const { error } = await bucket.upload(path, bytes, { contentType: "image/jpeg", cacheControl: "0", upsert: false });
   if (error) throw error;
   return {
     url: bucket.getPublicUrl(path).data.publicUrl,
