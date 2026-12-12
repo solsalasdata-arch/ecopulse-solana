@@ -53,6 +53,19 @@ test("a production runtime fails closed without durable storage or explicit demo
   });
 });
 
+test("production sends browser security and API cache isolation headers", async () => {
+  await withServer(true, async (base) => {
+    const page = await fetch(`${base}/app`);
+    assert.equal(page.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(page.headers.get("x-frame-options"), "DENY");
+    assert.equal(page.headers.get("referrer-policy"), "no-referrer");
+    assert.match(page.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
+    for (const path of ["/api/reports", "/api/reports?limit=51"]) {
+      assert.equal((await fetch(base + path)).headers.get("cache-control"), "no-store");
+    }
+  });
+});
+
 test("demo signs a report, publishes matching evidence and keeps it out of operational briefings", async () => {
   await withServer(true, async (base) => {
     async function api(path: string, body?: object, method = "POST") {
