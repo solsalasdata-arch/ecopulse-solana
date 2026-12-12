@@ -46,6 +46,8 @@ Si ya aplicaste `20261213`, aplicá [`20261214_report_corroboration.sql`](supaba
 
 Después de `20261215`, aplicá [`20261216_report_table_privileges.sql`](supabase/20261216_report_table_privileges.sql) para retirar los permisos directos restantes de roles públicos sobre `reports`. La API de servidor conserva sus permisos.
 
+Antes de desplegar la nueva API, aplicá [`20261217_global_api_quota.sql`](supabase/20261217_global_api_quota.sql). El listado y la ficha/foto tienen presupuestos separados. Fuera de Vercel, o cuando no hay una IP válida de su proxy, se aplica solo la cuota global por acción: no se confía en encabezados de IP de clientes.
+
 ## Correr localmente
 
 ```bash

@@ -1,9 +1,12 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { isIP } from "node:net";
 import { ApiError } from "./http";
 import { getSupabase } from "./supabase";
 
 const LIMITS = {
+  reportFeed: [60, 300],
+  reportPhoto: [60, 300],
   challenge: [24, 240],
   report: [4, 60],
   delete: [6, 90],
@@ -19,7 +22,7 @@ const demo = (g.ecopulseRate ??= new Map());
 
 export async function rateLimit(req: Request, action: keyof typeof LIMITS) {
   const ip = process.env.VERCEL ? req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() : null;
-  const actor = createHash("sha256").update(ip || "unknown").digest("hex");
+  const actor = ip && isIP(ip) ? createHash("sha256").update(ip).digest("hex") : null;
   const [perIp, global] = LIMITS[action];
   const window = Math.floor(Date.now() / 60_000);
   const sb = getSupabase();
@@ -30,13 +33,13 @@ export async function rateLimit(req: Request, action: keyof typeof LIMITS) {
     allowed = data === true;
   } else {
     for (const key of demo.keys()) if (!key.startsWith(`${window}:`)) demo.delete(key);
-    const mine = `${window}:${action}:${actor}`;
+    const mine = actor ? `${window}:${action}:${actor}` : null;
     const total = `${window}:${action}`;
-    const count = demo.get(mine) ?? 0;
+    const count = mine ? demo.get(mine) ?? 0 : 0;
     const totalCount = demo.get(total) ?? 0;
-    allowed = count < perIp && totalCount < global;
+    allowed = (!mine || count < perIp) && totalCount < global;
     if (allowed) {
-      demo.set(mine, count + 1);
+      if (mine) demo.set(mine, count + 1);
       demo.set(total, totalCount + 1);
     }
   }

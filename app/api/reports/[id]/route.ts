@@ -5,8 +5,9 @@ import { deleteReport, getReport } from "@/lib/server/store";
 import { parsePublicKey } from "@/lib/server/treasury";
 import { authorizeWallet } from "@/lib/server/wallet-auth";
 
-export function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   return apiResponse(async () => {
+    await rateLimit(req, "reportPhoto");
     const { id } = await params;
     const report = isUuid(id) ? await getReport(id) : null;
     if (!report) return jsonError(404, "Reporte no encontrado");
