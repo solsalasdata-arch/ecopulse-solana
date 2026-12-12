@@ -1005,7 +1005,7 @@ function Footer() {
           <p className="mt-1 truncate font-mono text-[11px] text-zinc-400">treasury {TREASURY_PUBLIC_KEY.slice(0, 4)}…{TREASURY_PUBLIC_KEY.slice(-4)}</p>
         </div>
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">{t.footer.product}</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400">{t.footer.product}</p>
           <ul className="mt-3 space-y-2 text-sm">
             {links.map(([href, label, ext]) => (
               <li key={href}>
