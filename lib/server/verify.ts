@@ -239,8 +239,8 @@ export async function verifyReport(i: VerifyInput): Promise<VerifyResult> {
       jurisdiction,
       discarded,
     };
-  } catch (e) {
-    console.warn("[EcoPulse] Firecrawl no disponible, usando heurística:", e instanceof Error ? e.message : e);
+  } catch {
+    console.warn(JSON.stringify({ event: "provider_fallback", provider: "firecrawl" }));
     return heuristicResult();
   }
 }

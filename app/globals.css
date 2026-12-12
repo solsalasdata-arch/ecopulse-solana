@@ -17,18 +17,24 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+:focus-visible {
+  outline: 2px solid #6ee7b7;
+  outline-offset: 2px;
+}
+
 .leaflet-container {
   background: #0b1120;
   font-family: inherit;
 }
 
 .leaflet-control-attribution {
-  background: rgba(2, 6, 23, 0.7) !important;
+  background: #020617 !important;
   color: #cbd5e1 !important;
-  font-size: 9px !important;
+  font-size: 12px !important;
 }
 .leaflet-control-attribution a {
-  color: #94a3b8 !important;
+  color: #cbd5e1 !important;
+  text-decoration: underline;
 }
 .leaflet-bar a {
   background: #0f172a !important;

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export function POST(req: Request) {
-  return apiResponse(() => verifyRequest(req));
+  return apiResponse("POST /api/verify", () => verifyRequest(req));
 }
 
 async function verifyRequest(req: Request) {

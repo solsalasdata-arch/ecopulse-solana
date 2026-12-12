@@ -129,4 +129,59 @@ test("main views have no serious or critical accessibility violations", async ({
     await page.getByRole("button", { name, exact: true }).click();
     await scan(name);
   }
+  await page.getByRole("button", { name: "Mapa", exact: true }).click();
+  await page.locator(".leaflet-marker-icon").first().focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await scan("report sheet");
+});
+
+test("supports visible keyboard focus and returns focus after closing a report sheet", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("a:focus-visible, button:focus-visible")).toHaveCount(1);
+  await page.goto("/app");
+  const marker = page.locator(".leaflet-marker-icon").first();
+  await expect(marker).toBeVisible();
+  await page.locator(".leaflet-container").first().focus();
+  await page.keyboard.press("Tab");
+  await expect(marker).toBeFocused();
+  await page.keyboard.press("Enter");
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toBeVisible();
+  const first = sheet.getByRole("button", { name: /cerrar/i });
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(sheet.locator(":focus-visible")).toHaveCount(1);
+  await expect(first).not.toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(first).toBeFocused();
+  await expect(first).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(marker).toBeFocused();
+});
+
+test("publishes canonical landing metadata and a valid app manifest", async ({ page, request }) => {
+  const canonical = "https://ecopulse-solana.vercel.app";
+  await page.goto("/");
+  await expect(page).toHaveTitle(/EcoPulse.*alertas ambientales/i);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", canonical);
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", canonical);
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
+  await expect(page.locator('meta[name="viewport"]')).not.toHaveAttribute("content", /maximum-scale/);
+  const robots = await request.get("/robots.txt");
+  expect(await robots.text()).toContain(`Sitemap: ${canonical}/sitemap.xml`);
+  const sitemap = await request.get("/sitemap.xml");
+  expect(await sitemap.text()).toContain(`<loc>${canonical}</loc>`);
+  const manifestResponse = await request.get("/manifest.json");
+  expect(manifestResponse.ok()).toBe(true);
+  const manifest = await manifestResponse.json();
+  expect(manifest).toMatchObject({ id: "/", start_url: "/app", scope: "/", display: "standalone" });
+  for (const icon of manifest.icons) {
+    const response = await request.get(icon.src);
+    expect(response.ok()).toBe(true);
+    const { width, height } = await sharp(await response.body()).metadata();
+    expect(`${width}x${height}`).toBe(icon.sizes);
+  }
 });

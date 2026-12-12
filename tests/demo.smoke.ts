@@ -10,7 +10,7 @@ import bs58 from "bs58";
 import nacl from "tweetnacl";
 import { challengeMessage, type WalletChallenge } from "../lib/wallet-proof";
 
-async function withServer(demo: boolean, run: (base: string) => Promise<void>, mock?: "voice" | "photos") {
+async function withServer(demo: boolean, run: (base: string, logs: string[]) => Promise<void>, mock?: "voice" | "photos" | "unreachable") {
   const socket = createServer().listen(0, "127.0.0.1");
   await once(socket, "listening");
   const address = socket.address();
@@ -30,6 +30,10 @@ async function withServer(demo: boolean, run: (base: string) => Promise<void>, m
       }
       const target = new URL(url);
       if (target.hostname === "supabase.invalid" && target.pathname === "/rest/v1/reports") {
+        if (${JSON.stringify(mock)} === "unreachable") {
+          return Promise.resolve(Response.json({ message: "private-wallet -23.7364 private-signature private-key" }, { status: 503 }));
+        }
+        if (!target.searchParams.has("id")) return Promise.resolve(Response.json([]));
         const id = target.searchParams.get("id").slice(3);
         const path = "2026-05-01/" + id + ".jpg";
         const expired = id.endsWith("2");
@@ -49,7 +53,7 @@ async function withServer(demo: boolean, run: (base: string) => Promise<void>, m
     };
   `)] : [];
   const server = spawn(process.execPath, [...preload, "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(address.port)], {
-    stdio: "inherit",
+    stdio: ["ignore", "inherit", "pipe"],
     env: {
       ...process.env,
       NODE_ENV: "production",
@@ -62,6 +66,11 @@ async function withServer(demo: boolean, run: (base: string) => Promise<void>, m
       ELEVENLABS_API_KEY: mock === "voice" ? "test-only" : "",
     },
   });
+  const logs: string[] = [];
+  server.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+    logs.push(chunk);
+    process.stderr.write(chunk);
+  });
   const exited = once(server, "exit");
   try {
     for (let attempt = 0; ; attempt++) {
@@ -70,12 +79,35 @@ async function withServer(demo: boolean, run: (base: string) => Promise<void>, m
       if (attempt === 55 || server.exitCode !== null) throw new Error("Next server did not start");
       await setTimeout(250);
     }
-    await run(base);
+    await run(base, logs);
   } finally {
     server.kill();
     await exited;
   }
 }
+
+test("health reports demo, reachable durable storage, and unavailable durable storage", async () => {
+  for (const [demo, mock, status, storage, durableReachable] of [
+    [true, undefined, 200, "memory", false],
+    [false, "photos", 200, "supabase", true],
+    [false, "unreachable", 503, "supabase", false],
+    [false, undefined, 503, "unavailable", false],
+  ] as const) {
+    await withServer(demo, async (base, logs) => {
+      const response = await fetch(`${base}/api/health?wallet=private-wallet`);
+      assert.equal(response.status, status);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.deepEqual(await response.json(), { ok: status === 200, storage, durableReachable });
+      if (status === 503) {
+        await fetch(`${base}/api/reports?wallet=private-wallet`);
+        for (let i = 0; i < 30 && !logs.join("").includes('"route":"GET /api/reports"'); i++) await setTimeout(25);
+        const output = logs.join("");
+        assert.match(output, /"event":"api_error","route":"GET \/api\/reports","status":503/);
+        assert.doesNotMatch(output, /private-wallet|-23\.7364|private-signature|private-key/);
+      }
+    }, mock);
+  }
+});
 
 test("a production runtime fails closed without durable storage or explicit demo", async () => {
   await withServer(false, async (base) => {

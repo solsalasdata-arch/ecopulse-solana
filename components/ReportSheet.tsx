@@ -1,8 +1,8 @@
 "use client";
 
 import { reportTitle, timeAgoT, useLang } from "@/components/landing/i18n";
-import { useEffect, useState } from "react";
-import { BadgeCheck, Check, ExternalLink, MapPin, ShieldCheck, Square, Volume2 } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { BadgeCheck, Check, ExternalLink, MapPin, ShieldCheck, Square, Volume2, X } from "lucide-react";
 import { reportSpeechText } from "@/lib/briefing";
 import { explorerAddressUrl, MIN_SELF_ANCHOR_SOL, shortAddress } from "@/lib/config";
 import { useReports } from "@/lib/client/reports";
@@ -21,9 +21,17 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
   const [deleting, setDeleting] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [photo, setPhoto] = useState<{ id: string; url: string } | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   const anchorState = anchorStates[r.id]?.status;
 
   useEffect(() => () => stopSpeech(), []);
+  useLayoutEffect(() => {
+    const sheet = dialog.current;
+    if (!sheet) return;
+    sheet.showModal();
+    return () => sheet.close();
+  }, []);
   useEffect(() => {
     stopSpeech();
     setPlaying(false);
@@ -100,9 +108,26 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
   };
 
   return (
-    <div className="absolute inset-x-0 bottom-0 z-[1100] max-h-[78%] animate-sheet-up overflow-y-auto rounded-t-3xl border-t border-white/10 bg-[#070a0f]/95 shadow-[0_-20px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl">
-      <div className="sticky top-0 z-10 flex justify-center bg-gradient-to-b from-[#070a0f] to-transparent pb-2 pt-2">
-        <button type="button" onClick={onClose} aria-label={t.app.sheet.close} className="h-1.5 w-12 rounded-full bg-white/20" />
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onKeyDown={(event) => {
+        if (event.key !== "Tab") return;
+        const controls = event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), a[href]");
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+          event.preventDefault();
+          (event.shiftKey ? last : first)?.focus();
+        }
+      }}
+      className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] top-auto mx-auto w-full max-w-md max-h-[74dvh] animate-sheet-up overflow-y-auto rounded-t-3xl border-t border-white/10 bg-[#070a0f]/95 text-slate-100 shadow-[0_-20px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl backdrop:bg-black/40"
+    >
+      <div className="sticky top-0 z-10 flex justify-end bg-gradient-to-b from-[#070a0f] to-transparent px-3 py-2">
+        <button type="button" onClick={onClose} aria-label={t.app.sheet.close} className="grid h-10 w-10 place-items-center rounded-full bg-slate-800 text-slate-100">
+          <X className="h-5 w-5" aria-hidden />
+        </button>
       </div>
       <div className="px-4 pb-5">
         {imageUrl && (
@@ -116,7 +141,7 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
             <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/40">{t.app.sheet.citizen}</span>
           )}
         </div>
-        <h2 className="mt-2 text-lg font-bold leading-snug">{reportTitle(r, lang, t)}</h2>
+        <h2 id={titleId} className="mt-2 text-lg font-bold leading-snug">{reportTitle(r, lang, t)}</h2>
         <p className="flex items-center gap-1 text-xs text-zinc-400">
           <MapPin className="h-3 w-3 shrink-0" aria-hidden /> {r.locationName} · {timeAgoT(r.createdAt, t)}
         </p>
@@ -126,7 +151,7 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
           <dl className="mt-3 grid grid-cols-2 gap-2">
             {r.metrics.map((m) => (
               <div key={m.label} className="rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-md px-3 py-2">
-                <dt className="text-[10px] uppercase tracking-wider text-zinc-500">{m.label}</dt>
+                <dt className="text-[10px] uppercase tracking-wider text-zinc-400">{m.label}</dt>
                 <dd className="font-mono text-sm font-semibold text-slate-100">{m.value}</dd>
               </div>
             ))}
@@ -212,7 +237,7 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
             </button>
           )}
           {r.walletAddress && (
-            <p className="mt-2 text-center text-[11px] text-zinc-500">
+            <p className="mt-2 text-center text-[11px] text-zinc-400">
               {t.app.sheet.reporter}{" "}
               <a className="font-mono text-zinc-400 underline" href={explorerAddressUrl(r.walletAddress)} target="_blank" rel="noreferrer">
                 {shortAddress(r.walletAddress)}
@@ -221,7 +246,7 @@ export function ReportSheet({ report: r, onClose }: { report: EcoReport; onClose
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 

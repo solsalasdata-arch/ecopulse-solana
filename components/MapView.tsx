@@ -91,7 +91,14 @@ export default function MapView({
           position={[r.lat, r.lng]}
           icon={pinIcon(r, r.id === selectedId)}
           zIndexOffset={r.id === selectedId ? 1000 : r.severity === "critical" ? 500 : 0}
-          eventHandlers={{ click: () => onSelect(r.id) }}
+          eventHandlers={{
+            click: () => onSelect(r.id),
+            keydown: ({ originalEvent }) => {
+              if (originalEvent.key !== "Enter" && originalEvent.key !== " ") return;
+              originalEvent.preventDefault();
+              onSelect(r.id);
+            },
+          }}
           title={r.title}
         />
       )),

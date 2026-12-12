@@ -1,5 +1,5 @@
-const CACHE = "ecopulse-v5";
-const OPTIONAL_SHELL = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/seed/fire.svg", "/seed/frost.svg", "/seed/drought.svg", "/seed/flood.svg"];
+const CACHE = "ecopulse-v6";
+const OPTIONAL_SHELL = ["/", "/manifest.json", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/icons/apple-touch-icon.png", "/seed/fire.svg", "/seed/frost.svg", "/seed/drought.svg", "/seed/flood.svg"];
 
 const isNextAsset = (url) => url.origin === self.location.origin && url.pathname.startsWith("/_next/static/");
 

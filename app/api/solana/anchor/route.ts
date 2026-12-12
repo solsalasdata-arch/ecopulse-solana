@@ -15,7 +15,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export function GET(req: Request) {
-  return apiResponse(async () => {
+  return apiResponse("GET /api/solana/anchor", async () => {
     await rateLimit(req, "anchorStatus");
     const reportId = new URL(req.url).searchParams.get("reportId");
     if (reportId !== null) {
@@ -31,7 +31,7 @@ export function GET(req: Request) {
 }
 
 export function POST(req: Request) {
-  return apiResponse(() => anchorRequest(req));
+  return apiResponse("POST /api/solana/anchor", () => anchorRequest(req));
 }
 
 async function anchorRequest(req: Request) {

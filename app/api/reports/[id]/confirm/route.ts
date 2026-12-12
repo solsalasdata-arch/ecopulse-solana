@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  return apiResponse(async () => {
+  return apiResponse("POST /api/reports/[id]/confirm", async () => {
     await rateLimit(req, "confirm");
     const { id } = await params;
     if (!isUuid(id) || !(await getReport(id))) return jsonError(404, "Reporte no encontrado");
