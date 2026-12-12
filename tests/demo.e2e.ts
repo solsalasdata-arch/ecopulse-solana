@@ -18,6 +18,19 @@ test("shows report markers and separates demo from operational alerts", async ({
   await expect(page.getByText("Demo (no operativa)", { exact: true })).toBeVisible();
 });
 
+test("does not download the Solana RPC client until a wallet connects", async ({ page }) => {
+  const scripts: Promise<string>[] = [];
+  page.on("response", response => {
+    if (new URL(response.url()).pathname.endsWith(".js")) scripts.push(response.text());
+  });
+  await page.goto("/app");
+  await expect(page.locator(".leaflet-marker-icon").first()).toBeVisible();
+  const loadedRpc = async () => (await Promise.all(scripts)).some(script => script.includes("getFirstAvailableBlock"));
+  expect(await loadedRpc()).toBe(false);
+  await page.getByRole("button", { name: "Judge Mode" }).click();
+  await expect.poll(loadedRpc).toBe(true);
+});
+
 async function submitFireReport(page: Page, color: string) {
   const photo = await sharp({
     create: { width: 160, height: 120, channels: 3, background: color },
