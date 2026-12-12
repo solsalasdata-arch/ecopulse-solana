@@ -24,7 +24,7 @@ body {
 
 .leaflet-control-attribution {
   background: rgba(2, 6, 23, 0.7) !important;
-  color: #64748b !important;
+  color: #cbd5e1 !important;
   font-size: 9px !important;
 }
 .leaflet-control-attribution a {

@@ -335,7 +335,7 @@ function Ticker({ reports }: { reports: EcoReport[] }) {
               <span key={`${r.id}-${i}`} className="flex items-center gap-2 whitespace-nowrap text-sm text-zinc-300">
                 <Icon className="h-4 w-4" style={{ color: c.color }} aria-hidden />
                 <span className="font-medium text-white">{reportTitle(r, lang, t.catShort, t.sev)}</span>
-                <span className="text-zinc-500">· {r.locationName}</span>
+                <span className="text-zinc-400">· {r.locationName}</span>
                 <span className="font-mono text-xs text-emerald-400/80">{r.trustScore}</span>
               </span>
             );
@@ -401,7 +401,7 @@ function Judges() {
             >
               <Zap className="h-4 w-4" fill="currentColor" aria-hidden /> {t.judges.cta} <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
-            <span className="font-mono text-xs text-zinc-500">{t.hero.micro}</span>
+            <span className="font-mono text-xs text-zinc-400">{t.hero.micro}</span>
           </div>
         </div>
       </Reveal>
@@ -450,8 +450,8 @@ function HowItWorks() {
           {t.how.steps.map((s, i) => {
             const Icon = icons[i];
             return (
-              <Reveal key={s.title} delay={0.05 * i}>
-                <li className="relative flex gap-5">
+              <li key={s.title}>
+                <Reveal delay={0.05 * i} className="relative flex gap-5">
                   <span className="relative z-10 grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-emerald-400/30 bg-[#070b10] text-emerald-300 shadow-[0_0_30px_-10px] shadow-emerald-400">
                     <Icon className="h-5 w-5" aria-hidden />
                   </span>
@@ -462,8 +462,8 @@ function HowItWorks() {
                     <h3 className="text-lg font-semibold text-white">{s.title}</h3>
                     <p className="mt-1 text-zinc-400">{s.text}</p>
                   </div>
-                </li>
-              </Reveal>
+                </Reveal>
+              </li>
             );
           })}
         </ol>
@@ -936,7 +936,7 @@ function FinalCta() {
             <MapIcon className="h-5 w-5" aria-hidden /> {t.final.map}
           </Link>
         </div>
-        <p className="mt-3 font-mono text-[11px] text-zinc-500">{t.hero.micro}</p>
+        <p className="mt-3 font-mono text-[11px] text-zinc-400">{t.hero.micro}</p>
       </Reveal>
     </section>
   );
@@ -980,11 +980,11 @@ function Footer() {
         <div>
           <Logo />
           <p className="mt-3 max-w-xs text-sm text-zinc-400">{t.footer.tagline}</p>
-          <p className="mt-4 text-xs text-zinc-500">{t.footer.built}</p>
-          <p className="text-xs text-zinc-500">{t.footer.event}</p>
+          <p className="mt-4 text-xs text-zinc-400">{t.footer.built}</p>
+          <p className="text-xs text-zinc-400">{t.footer.event}</p>
         </div>
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">{t.footer.network}</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400">{t.footer.network}</p>
           <a
             href={explorerAddressUrl(TREASURY_PUBLIC_KEY)}
             target="_blank"
@@ -1002,7 +1002,7 @@ function Footer() {
               {t.footer.slot} #{net.slot.toLocaleString("en-US")}
             </p>
           )}
-          <p className="mt-1 truncate font-mono text-[11px] text-zinc-600">treasury {TREASURY_PUBLIC_KEY.slice(0, 4)}…{TREASURY_PUBLIC_KEY.slice(-4)}</p>
+          <p className="mt-1 truncate font-mono text-[11px] text-zinc-400">treasury {TREASURY_PUBLIC_KEY.slice(0, 4)}…{TREASURY_PUBLIC_KEY.slice(-4)}</p>
         </div>
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">{t.footer.product}</p>
@@ -1023,7 +1023,7 @@ function Footer() {
           </ul>
         </div>
       </div>
-      <div className="border-t border-white/5 py-4 text-center font-mono text-[11px] text-zinc-600">
+      <div className="border-t border-white/5 py-4 text-center font-mono text-[11px] text-zinc-400">
         © 2026 EcoPulse · Solana Devnet
       </div>
     </footer>

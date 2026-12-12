@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import sharp from "sharp";
 
 test.beforeEach(async ({ page, baseURL }) => {
@@ -53,4 +54,22 @@ test("paginates demo reports without repeating a report", async ({ request }) =>
   const second = await secondResponse.json();
   expect(second.reports).toHaveLength(2);
   expect(new Set([...first.reports, ...second.reports].map((report) => report.id)).size).toBe(4);
+});
+
+test("main views have no serious or critical accessibility violations", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const scan = async (view: string) => {
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect.soft(violations.filter(({ impact }) => impact === "serious" || impact === "critical")
+      .map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) })), view).toEqual([]);
+  };
+  await scan("landing");
+  await page.goto("/app");
+  await expect(page.locator(".leaflet-marker-icon").first()).toBeVisible();
+  await scan("map");
+  for (const name of ["Alertas", "Reportar evento", "Impacto"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await scan(name);
+  }
 });
