@@ -17,7 +17,7 @@ const ELEVEN_TIMEOUT_MS = 15_000;
  * the text so the client can fall back to the browser's speechSynthesis.
  */
 export function POST(req: Request) {
-  return apiResponse(() => synthesize(req));
+  return apiResponse("POST /api/voice", () => synthesize(req));
 }
 
 async function synthesize(req: Request) {
@@ -63,7 +63,7 @@ async function synthesize(req: Request) {
       },
     });
   } catch {
-    console.warn("[EcoPulse] ElevenLabs falló, fallback a voz del navegador");
+    console.warn(JSON.stringify({ event: "provider_fallback", provider: "elevenlabs" }));
     return NextResponse.json({ ok: false, engine: "browser", text, error: "Servicio de voz no disponible" });
   }
 }

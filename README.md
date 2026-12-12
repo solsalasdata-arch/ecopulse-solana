@@ -58,6 +58,8 @@ ECOPULSE_DEMO_MODE=1 npm run dev  # http://localhost:3000
 
 La demo explícita funciona sin credenciales y no usa Supabase, la tesorería, Firecrawl ni ElevenLabs aunque sus variables existan. Sus datos en memoria no son compartidos, y no alimentan las alertas operativas. Fuera de la demo, todo runtime de producción exige almacenamiento durable o devuelve HTTP 503; un fallo del servicio no produce un guardado en memoria.
 
+`GET /api/health` no se cachea. En demo devuelve 200 y `storage: "memory", durableReachable: false`. En producción devuelve 200 con `storage: "supabase", durableReachable: true` si puede leer la tabla de reportes; devuelve 503 si falla la lectura o la configuración. Para monitorear un entorno durable, verificá tanto el HTTP 200 como `durableReachable: true`. Los errores HTTP 5xx se registran como JSON con evento, ruta fija y estado, sin contenido de solicitudes ni diagnósticos de proveedores.
+
 ### Variables de entorno
 
 En [`.env.example`](.env.example): `ECOPULSE_DEMO_MODE`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET`, los RPC de Devnet y las claves opcionales de la tesorería, Firecrawl y ElevenLabs. Ya no hace falta `NEXT_PUBLIC_SUPABASE_ANON_KEY`.

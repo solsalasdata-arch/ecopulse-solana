@@ -11,14 +11,17 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiResponse(run: () => Promise<Response>) {
+export async function apiResponse(route: string, run: () => Promise<Response>) {
+  let response: Response;
   try {
-    return await run();
+    response = await run();
   } catch (error) {
-    if (error instanceof ApiError) return jsonError(error.status, error.message);
-    console.error("[EcoPulse] Error interno en API");
-    return jsonError(503, "Servicio no disponible. Reintentá más tarde.");
+    response = error instanceof ApiError
+      ? jsonError(error.status, error.message)
+      : jsonError(503, "Servicio no disponible. Reintentá más tarde.");
   }
+  if (response.status >= 500) console.error(JSON.stringify({ event: "api_error", route, status: response.status }));
+  return response;
 }
 
 export function isUuid(value: unknown): value is string {

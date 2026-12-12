@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export function GET(req: Request) {
-  return apiResponse(async () => {
+  return apiResponse("GET /api/reports", async () => {
     await rateLimit(req, "reportFeed");
     const { reports, backend, nextCursor } = await listReports(parseReportPage(new URL(req.url)));
     return NextResponse.json({
@@ -28,7 +28,7 @@ export function GET(req: Request) {
 }
 
 export function POST(req: Request) {
-  return apiResponse(() => publishReport(req));
+  return apiResponse("POST /api/reports", () => publishReport(req));
 }
 
 async function publishReport(req: Request) {

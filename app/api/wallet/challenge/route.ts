@@ -7,7 +7,7 @@ import { isWalletAction, issueChallenge } from "@/lib/server/wallet-auth";
 export const runtime = "nodejs";
 
 export function POST(req: Request) {
-  return apiResponse(async () => {
+  return apiResponse("POST /api/wallet/challenge", async () => {
     await rateLimit(req, "challenge");
     const { walletAddress, action, reportId } = await readJson(req);
     const wallet = parsePublicKey(walletAddress);

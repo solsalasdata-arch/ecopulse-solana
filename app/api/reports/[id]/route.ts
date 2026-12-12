@@ -6,7 +6,7 @@ import { parsePublicKey } from "@/lib/server/treasury";
 import { authorizeWallet } from "@/lib/server/wallet-auth";
 
 export function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  return apiResponse(async () => {
+  return apiResponse("GET /api/reports/[id]", async () => {
     await rateLimit(req, "reportPhoto");
     const { id } = await params;
     const photo = isUuid(id) ? await getReportPhoto(id) : null;
@@ -16,7 +16,7 @@ export function GET(req: Request, { params }: { params: Promise<{ id: string }> 
 }
 
 export function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  return apiResponse(async () => {
+  return apiResponse("DELETE /api/reports/[id]", async () => {
     await rateLimit(req, "delete");
     const { id } = await params;
     if (!isUuid(id)) return jsonError(404, "Reporte no encontrado");
